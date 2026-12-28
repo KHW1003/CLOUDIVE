@@ -2,7 +2,7 @@
 
 | 항목 | 내용 |
 |---|---|
-| 문서 버전 | 1.0 |
+| 문서 버전 | 1.2 |
 | 작성일 | 2026-12-23 |
 | 작성 | 해원 |
 | 검토 | 목산, 세환, 채은 |
@@ -128,7 +128,7 @@
 | 방법 | 주소 | 하는 일 | 누가 | 기능 | 담당 | 단계 |
 |---|---|---|---|---|---|---|
 | GET | `/api/home` | 역할에 맞는 할 일과 브리핑. 받는 팀에게는 브리핑 대신 우리 팀의 최근 7일 비용 | 모두 | F-02-01, F-02-02 | 세환 | 1, 브리핑은 2 |
-| GET | `/api/city` | 비용 도시와 날짜 눈금자에 쓰는 14일치 값 | 작성자, 승인자, 관리자 | F-02-03 | 해원 | 권장 |
+| GET | `/api/city` | 비용 도시와 날짜 눈금자에 쓰는 14일치 값 | 작성자, 승인자, 관리자 | F-02-03 | 해원 | 1 |
 | GET | `/api/notifications` | 알림 목록. 읽지 않은 것 먼저 | 모두 | F-03-01 | 세환 | 1 |
 | GET | `/api/notifications/unread-count` | 읽지 않은 수. 화면이 1분마다 부른다 | 모두 | F-03-03 | 세환 | 1 |
 | POST | `/api/notifications/{id}/read` | 읽음으로 바꾼다 | 모두 | F-03-01 | 세환 | 1 |
@@ -164,13 +164,13 @@
 | POST | `/api/requests/{id}/versions` | 고친 글 저장. 처리 기한도 함께 보낸다 | 작성자 | F-06-02, F-06-03 | 채은 | 1 |
 | POST | `/api/requests/{id}/submit` | 승인 요청 | 작성자 | F-06-04 | 채은 | 1 |
 | POST | `/api/requests/{id}/withdraw` | 거둬들이기 | 작성자 | F-06-05 | 채은 | 1 |
-| POST | `/api/requests/{id}/agree` | 승인자가 고친 글에 동의 | 작성자 | F-06-06 | 채은 | 1 |
+| POST | `/api/requests/{id}/agree` | 승인자가 고친 글에 동의 | 작성자 | F-06-06 | 채은 | 2 |
 | POST | `/api/requests/{id}/revise` | 다시 고치기, 반려된 것 고쳐 쓰기 | 작성자 | F-06-06, F-06-07 | 채은 | 1 |
 | POST | `/api/requests/{id}/cancel` | 이유를 적어 취소 | 작성자 | F-06-08 | 채은 | 1 |
 | POST | `/api/requests/{id}/close` | 회신을 확인하고 닫기 | 작성자 | F-06-09 | 채은 | 1 |
 | POST | `/api/requests/{id}/approve` | 승인하고 바로 전달 | 승인자 | F-07-02 | 채은 | 1 |
 | POST | `/api/requests/{id}/reject` | 이유를 적어 반려 | 승인자 | F-07-03 | 채은 | 1 |
-| POST | `/api/requests/{id}/approver-edit` | 문장 고치기. 숫자, 팀, 기한은 받지 않는다 | 승인자 | F-07-04 | 채은 | 1 |
+| POST | `/api/requests/{id}/approver-edit` | 문장 고치기. 숫자, 팀, 기한은 받지 않는다 | 승인자 | F-07-04 | 채은 | 2 |
 | POST | `/api/requests/{id}/start` | 처리 시작 | 받는 팀 | F-08-02 | 채은 | 1 |
 | POST | `/api/requests/{id}/complete` | 한 일을 적어 완료 | 받는 팀 | F-08-03 | 채은 | 1 |
 | POST | `/api/requests/{id}/unable` | 이유를 적어 처리 불가 | 받는 팀 | F-08-04 | 채은 | 1 |
@@ -245,13 +245,28 @@
   ],
   "briefing": [
     {"rank_no": 1, "case_id": 12, "project_id": "결제", "service": "Compute", "grade": "warning",
-     "increase_amount": 482, "increase_rate": 0.601, "reason": "리소스가 12개에서 19개로 늘었습니다."}
+     "team": {"id": 2, "name": "결제팀"}, "status": "new",
+     "recent_cost": 1284, "baseline_cost": 802, "increase_amount": 482, "increase_rate": 0.601,
+     "daily": [115, 114, 116], "reason": "리소스가 12개에서 19개로 늘었습니다."}
   ],
   "team_cost": null
 }
 ```
 
 `code`는 `unopened_warning` `rejected` `edited` `replied` `overdue` `approval_wait` `new_request` `in_progress` `team_wait` `detection_failed`다. 건수가 0이어도 보낸다.
+
+- `daily`는 최근 14일의 하루 비용이다(위에서는 3일만 적었다). 1단계에서는 `reason`을 `null`로 주고, 화면은 이유 없이 보여 준다.
+- 받는 팀에게는 `briefing` 대신 `team_cost`를 준다. 다른 역할에게는 `null`이다.
+
+```json
+{
+  "recent_cost": 8680, "baseline_cost": 6180, "increase_rate": 0.404,
+  "daily": [{"date": "2026-11-20", "cost": 2100}],
+  "services": [{"project_id": "결제", "service": "Compute", "recent_cost": 1284, "increase_rate": 0.601, "grade": "warning"}]
+}
+```
+
+`daily`는 28일이다.
 
 ### 4.3 `GET /api/cases/{id}`
 
@@ -269,9 +284,10 @@
   },
   "criteria": {"rate": 0.5, "share": 0.1, "cost_limit": null},
   "trend": [
-    {"date": "2026-11-19", "recent_cost": 1144, "expected_low": 724, "expected_high": 880},
-    {"date": "2026-11-20", "recent_cost": 1284, "expected_low": 724, "expected_high": 880}
+    {"date": "2026-11-19", "cost": 270, "recent_cost": 1144, "expected_low": 724, "expected_high": 880},
+    {"date": "2026-11-20", "cost": 261, "recent_cost": 1284, "expected_low": 724, "expected_high": 880}
   ],
+  "increased_since": "2026-11-18", "resource_count": {"before": 12, "after": 19},
   "shares": [{"team": {"id": 2, "name": "결제팀"}, "increase_amount": 482}],
   "investigation": {"status": "done"},
   "current_request_id": null,
@@ -279,6 +295,8 @@
 }
 ```
 
+- `trend`의 `cost`는 그날 하루의 비용이다. 건 상세의 선그래프가 쓴다. `increased_since`는 늘기 시작한 날이고, 알 수 없으면 `null`이다.
+- `resource_count`는 켜 둔 리소스 수의 앞뒤 값이다. 기록이 없으면 `null`이고, 화면은 그 그림을 보여 주지 않는다.
 - `trend`는 최근 35일이다. 날마다 그날까지 7일의 비용을 담는다. 탐지 결과가 없는 날은 `expected_low`와 `expected_high`가 `null`이다 (8장 A-2).
 - `investigation`에는 4.4와 같은 모양이 들어간다. 위에서는 줄여 적었다.
 
@@ -290,7 +308,7 @@
   "summary": "새 리소스가 추가되었습니다.",
   "evidence": [
     {
-      "order_no": 1, "sentence": "리소스가 12개에서 19개로 늘었습니다.",
+      "order_no": 1, "value": "12개, 19개", "sentence": "리소스가 12개에서 19개로 늘었습니다.",
       "query_name": "resource_count",
       "table": {
         "columns": ["날짜", "리소스 수"],
@@ -298,12 +316,15 @@
       }
     }
   ],
+  "other_causes": [{"cause_code": "pricier_sku", "reason": "1시간당 단가가 평소와 같습니다."}],
   "check_points": ["새 배포나 행사가 있었는지 확인해 주십시오."],
   "base_date": "2026-11-20", "finished_at": "2026-11-20T00:01:00Z"
 }
 ```
 
 - `status`는 `none`(조사 전) `running` `done` `held` `failed` `disabled`(AI를 꺼 둠)다. `none`과 `disabled`는 DB에 저장하지 않고 서버가 만들어 준다.
+- `value`는 근거마다 크게 보여 줄 숫자다. AI가 쓰지 않고 코드가 조회 결과에서 만든다.
+- `other_causes`는 다른 원인이 아닌 이유다. 고르지 않은 원인마다 한 줄이고, 근거가 없는 원인은 넣지 않는다.
 - `table`이 조회마다 같은 모양이라, 화면은 표 하나로 모든 근거를 보여 준다.
 
 ### 4.5 `GET /api/requests/{id}`
@@ -346,17 +367,60 @@
      "children": [
        {"project_id": "결제", "service": "Compute", "cost": 261, "previous": 270, "week_ago": 121}
      ]}
+  ],
+  "trend": [
+    {"date": "2026-11-20", "total": 1466, "teams": [{"team_id": 2, "cost": 383}]}
   ]
 }
 ```
 
-위에서는 `children`을 하나만 적었다. 그날 기록이 없으면 비용이 0이 아니라 `null`이다. 태그가 없는 비용은 `team`이 `null`인 줄로 나온다.
+`trend`는 `date`가 아니라 **기준일까지** 28일이고, 위쪽 막대와 팀·날짜 표가 쓴다. 팀별 합계라서 받는 팀에게도 그대로 준다. 위에서는 `children`을 하나만 적었다. 그날 기록이 없으면 비용이 0이 아니라 `null`이다. 태그가 없는 비용은 `team`이 `null`인 줄로 나온다.
 
 ### 4.7 `POST /api/base-date/next`
 
 ```json
 {"base_date": "2026-11-21", "new_warnings": 1, "new_cautions": 3, "used_fallback": false}
 ```
+
+### 4.8 `GET /api/city`
+
+```json
+{
+  "dates": ["2026-11-19", "2026-11-20"],
+  "rules": {"warning": {"rate": 0.5, "share": 0.1}, "caution": {"rate": 0.3, "share": 0.05}},
+  "places": [
+    {"project_id": "결제", "service": "Compute", "team": {"id": 2, "name": "결제팀"},
+     "regions": ["koreacentral"],
+     "recent": [1144, 1284], "baseline": [802, 802], "grade": [null, "warning"], "case_id": 12}
+  ]
+}
+```
+
+- `dates`는 최근 14일이고, `recent` `baseline` `grade`는 날짜와 같은 순서다. 날짜를 옮길 때 서버를 다시 부르지 않는다.
+- 홈의 "왜 알렸나" 점 그래프도 이 값으로 그린다. 증가율과 몫은 화면이 `recent`와 `baseline`으로 계산한다.
+- `regions`는 그 조합이 최근 7일에 쓴 `region`의 값이다. 화면은 이것으로 클라우드 회사의 정식 이름을 보여 주고, 모르는 값이면 이름을 비운다.
+
+### 4.9 목록의 한 줄
+
+| API | 한 줄에 담는 값 |
+|---|---|
+| `GET /api/cases` | `id` `kind` `grade` `status` `project_id` `service` `team` `recent_cost` `increase_amount` `increase_rate`(새 비용이면 `null`) `is_declining` `investigation_status` `found_date` |
+| `GET /api/requests` | `id` `case_id` `status` `project_id` `service` `team` `delivered_date` `due_date` `is_overdue` `updated_date` |
+| `GET /api/notifications` | `id` `kind` `text` `about`(무엇에 대한 알림인지) `base_date` `is_read` `link` |
+| `GET /api/llm-calls` | `id` `called_at` `purpose` `model` `prompt_version` `seconds` `ok` `tokens` `cost` |
+| `GET /api/llm-usage` | `date` `calls` `failed` `tokens` `cost` (날짜마다 한 줄, 최근 14일) |
+
+- 목록은 모두 `{"items": [...], "total": 25}`로 답한다. "지금 누구 차례인지"는 화면이 `status`로 정한다.
+- 건 목록 위쪽의 차례 그림은 거르기와 상관없이 끝나지 않은 모든 건을 센다. `open_counts`에 상태와 등급별 건수를 함께 준다.
+
+### 4.10 태그, 보고서, 설정
+
+| API | 담는 값 |
+|---|---|
+| `GET /api/tags/compliance` | `by_cost` `by_line` `projects`(`project_id`, 빠진 태그 `missing`, `recent_cost`) |
+| `GET /api/cases/{id}/tag-suggestions` | `team` `confidence` `reason`. `reason`은 AI가 아니라 코드가 만든 한 문장이고, 첫째 추천에만 있다 |
+| `GET /api/reports/{month}` | `months`(고를 수 있는 달, 새로운 것부터) `made_on` `daily`(그달의 하루 비용) `teams`(`cost`, 지난달 `previous`) `tag_by_cost` `summary`(`text`, `made_at`) |
+| `POST /api/settings/preview` | `{"current": {"warning": 2, "caution": 3}, "next": {"warning": 1, "caution": 4}}` |
 
 ## 5. 팀원끼리 부르는 함수
 
@@ -403,6 +467,7 @@ def get_base_date(db) -> date
 | 7 | `make_briefing(base_date)` 브리핑 (F-20-07, 2단계) | 세환 | 이유 없이 3건만 남긴다 |
 | 8 | `make_monthly_summary(month)` 월간 요약 (F-20-08, 2단계) | 목산 | 이전 요약을 그대로 둔다 |
 
+- 4, 7, 8은 2단계 함수다. **만들기 전에는 부르지 않는다.** 배포한 서버에서 빈 함수를 부르면 멈추고, 4번이 멈추면 기준일까지 되돌아간다.
 - 6~8은 화면에 답한 뒤 서버 안에서 이어서 한다.
 - 동시에 두 번 돌지 않게 DB 잠금을 건다. 이미 돌고 있으면 `busy`다.
 - 탐지가 실패했다는 기록(`detection_runs`)과 관리자 알림(`system_failed`)은 되돌린 뒤 따로 저장한다. 함께 되돌리면 실패한 흔적이 사라진다.
@@ -483,3 +548,5 @@ frontend/src/
 |---|---|---|
 | 0.1 | 2026-12-23 | 초안 작성 |
 | 1.0 | 2026-12-28 | 확정. 요청서 목록(F-06-12) 연결, 적재 전의 `GET /api/me`와 개발용 명령 두 개 추가 |
+| 1.1 | 2026-12-28 | 화면을 모두 그려 보고 모자란 값을 더함: 홈의 하루 비용과 받는 팀 값(4.2), 하루 비용과 늘기 시작한 날(4.3), 근거의 숫자와 다른 원인이 아닌 이유(4.4), 28일 흐름(4.6), 비용 도시(4.8), 목록의 한 줄(4.9), 태그·보고서·설정(4.10). 2단계 함수는 만들기 전에 부르지 않는다고 적음(5.2). 홈이 비용 도시를 쓰므로 `/api/city`를 1단계로 옮김 |
+| 1.2 | 2026-12-28 | `approver-edit`와 `agree`를 2단계로 옮김. `author_check` 상태는 그대로 두어 나중에 DB를 고치지 않게 한다 |
