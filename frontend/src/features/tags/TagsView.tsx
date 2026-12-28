@@ -1,0 +1,209 @@
+/** S-10 태그 현황의 모양: 태그가 없는 비용과 담당 팀 지정 */
+import { useState, type ReactNode } from 'react'
+import { Button } from '@/components/Button'
+import { Gauge } from '@/components/charts/Gauge'
+import { RankBars } from '@/components/charts/RankBars'
+import { ConfirmDialog } from '@/components/Dialog'
+import { Decide, Figure, PageHead } from '@/components/PageHead'
+import { teamName, type Finding } from '@/lib/cost'
+import { cost, rate } from '@/lib/format'
+
+export type TeamPick = { team: string; confidence: number; reason?: string }
+
+/** 관리자가 담당 팀을 정할 때만 넘긴다 */
+type Assign = {
+  finding: Finding
+  picks: TeamPick[]
+  teams?: string[]
+  /** 정한 팀. 아직이면 null */
+  team: string | null
+  onAssign: (team: string) => void
+  onBack: () => void
+}
+
+type Props = {
+  /** 팀과 환경 태그가 둘 다 있는 비용의 비율과, 줄 수로 센 비율 */
+  byCost: number
+  byLine: number
+  missing: { project: string; tag: string; recent: number }[]
+  assign?: Assign
+}
+
+/** 1순위 확신도가 이보다 낮으면 추천하지 않는다 */
+const SURE = 0.8
+
+export function TagsView({ byCost, byLine, missing, assign }: Props) {
+  const none = missing.reduce((total, row) => total + row.recent, 0)
+  const table = (
+    <RankBars
+      label="태그가 없는 비용이 큰 곳부터"
+      rows={missing.map((row) => ({
+        id: row.project,
+        name: row.project,
+        side: `${row.tag} 태그 없음`,
+        value: row.recent,
+        text: cost(row.recent),
+      }))}
+    />
+  )
+  const tagged = (
+    <Figure title="태그가 모두 붙은 비율" note="빈 쪽이 태그가 없는 비용입니다.">
+      <Gauge value={byCost} name="비용으로 세면">
+        <p>
+          줄 수로 세면 <b>{rate(byLine)}</b>
+        </p>
+      </Gauge>
+    </Figure>
+  )
+  if (assign) {
+    return (
+      <AssignTeam {...assign}>
+        <div className="split even assigning">
+          <Figure title="태그가 없는 비용">{table}</Figure>
+          {tagged}
+        </div>
+      </AssignTeam>
+    )
+  }
+  return (
+    <>
+      <PageHead
+        metric="태그가 모두 붙은 비용"
+        big={rate(byCost)}
+        title={`최근 7일 비용 가운데 ${cost(none)}에 태그가 없습니다.`}
+        sub="태그는 비용에 붙이는 이름표입니다. 팀과 환경 이름표가 모두 있어야 붙은 것으로 셉니다."
+        figure={tagged}
+      />
+      <Figure title="태그가 없는 비용">{table}</Figure>
+    </>
+  )
+}
+
+function AssignTeam({
+  finding,
+  picks,
+  teams,
+  team,
+  onAssign,
+  onBack,
+  children,
+}: Assign & { children: ReactNode }) {
+  const recommend = (picks[0]?.confidence ?? 0) >= SURE
+  const [selection, setSelection] = useState('')
+  const [asking, setAsking] = useState(false)
+  const chosen = team ?? (selection || (recommend ? picks[0]!.team : ''))
+  const { project } = finding
+  return (
+    <>
+      <PageHead
+        metric={`${project} ${finding.service}, 최근 7일 비용`}
+        big={cost(finding.recent)}
+        title={
+          team
+            ? `${project} 비용의 담당을 ${teamName(team)}으로 정했습니다.`
+            : `비용이 ${rate(finding.rate)} 늘었지만 담당 팀을 모릅니다.`
+        }
+        sub={
+          team
+            ? '작성자에게 알렸습니다. 원래 태그와 준수율은 바꾸지 않았습니다.'
+            : '팀 태그(비용에 붙이는 팀 이름표)가 비어 있습니다. 담당 팀을 정하면 작성자가 요청서를 쓸 수 있습니다.'
+        }
+        figure={
+          <Figure
+            title="담당 팀 추천"
+            note={recommend ? '1순위가 점선 기준보다 낮으면 추천하지 않습니다.' : undefined}
+          >
+            {recommend ? (
+              <div className="picks" role="radiogroup" aria-label="담당 팀">
+                <span className="pick-limit" style={{ left: `${SURE * 100}%` }}>
+                  <span>{SURE * 100}%</span>
+                </span>
+                {picks.map((pick, index) => (
+                  <label key={pick.team} className={index === 0 ? 'first' : undefined}>
+                    <input
+                      type="radio"
+                      name="team"
+                      value={pick.team}
+                      checked={chosen === pick.team}
+                      disabled={team !== null}
+                      onChange={() => setSelection(pick.team)}
+                    />
+                    <span className="pick-team">
+                      <b>{teamName(pick.team)}</b>
+                      {pick.reason && <small>{pick.reason}</small>}
+                    </span>
+                    <span className="bar sure" aria-hidden="true">
+                      <i className="fill" style={{ width: `${pick.confidence * 100}%` }} />
+                    </span>
+                    <strong>{`확신도 ${(pick.confidence * 100).toFixed(1)}%`}</strong>
+                  </label>
+                ))}
+              </div>
+            ) : (
+              <>
+                <p>추천을 보류했습니다.</p>
+                {!teams?.length && picks.length > 0 && (
+                  <div className="manual-teams" role="radiogroup" aria-label="담당 팀">
+                    {picks.map((pick) => (
+                      <label key={pick.team}>
+                        <input
+                          type="radio"
+                          name="team"
+                          value={pick.team}
+                          checked={chosen === pick.team}
+                          disabled={team !== null}
+                          onChange={() => setSelection(pick.team)}
+                        />
+                        {teamName(pick.team)}
+                      </label>
+                    ))}
+                  </div>
+                )}
+              </>
+            )}
+            {teams && teams.length > 0 && (
+              <label className="team-select">
+                다른 팀 고르기
+                <select
+                  value={teams.includes(chosen) ? chosen : ''}
+                  disabled={team !== null}
+                  onChange={(event) => setSelection(event.target.value)}
+                >
+                  <option value="" disabled>팀을 고르십시오</option>
+                  {teams.map((name) => (
+                    <option key={name} value={name}>{teamName(name)}</option>
+                  ))}
+                </select>
+              </label>
+            )}
+          </Figure>
+        }
+      />
+      {children}
+      {team ? (
+        <Decide text="이 지정은 이 건에만 쓰입니다.">
+          <Button onClick={onBack}>기준일로 돌아가기</Button>
+        </Decide>
+      ) : (
+        <Decide text={recommend ? '추천을 확인하고 담당 팀을 정하십시오.' : '담당 팀을 고르십시오.'}>
+          <Button primary disabled={!chosen} onClick={() => setAsking(true)}>
+            {chosen ? `${teamName(chosen)}으로 지정하기` : '담당 팀으로 지정하기'}
+          </Button>
+        </Decide>
+      )}
+      {asking && chosen && (
+        <ConfirmDialog
+          title={`${teamName(chosen)}으로 지정합니까?`}
+          actionLabel="지정합니다"
+          onClose={() => setAsking(false)}
+          onConfirm={() => {
+            setAsking(false)
+            onAssign(chosen)
+          }}
+        >
+          <p>작성자에게 바로 알립니다. 원래 데이터의 태그는 바꾸지 않습니다.</p>
+        </ConfirmDialog>
+      )}
+    </>
+  )
+}

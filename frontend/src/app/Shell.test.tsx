@@ -67,7 +67,7 @@ it('위쪽에 데이터 종류와 기준일을 보여 준다', async () => {
   open('/cases')
   await screen.findByText('건 목록 내용')
   screen.getByText('가상 데이터')
-  screen.getByText('2026-11-20')
+  screen.getByText('11월 20일(금)')
 })
 
 it('메뉴에 없는 화면의 주소를 직접 열면 권한이 없다고 알린다', async () => {

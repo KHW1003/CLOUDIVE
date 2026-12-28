@@ -43,7 +43,17 @@ if (import.meta.env.DEV) {
   })
 }
 
-export const router = createBrowserRouter([
+const routes: RouteObject[] = [
   { path: '/login', element: <LoginPage /> },
   { path: '/', element: <Shell />, children: pages },
-])
+]
+
+// 서버와 로그인 없이 시안을 넘겨 보는 화면. 이것도 배포한 서비스에는 들어가지 않는다
+if (import.meta.env.DEV) {
+  routes.unshift({
+    path: '/demo',
+    lazy: async () => ({ Component: (await import('@/demo/DemoPage')).DemoPage }),
+  })
+}
+
+export const router = createBrowserRouter(routes)

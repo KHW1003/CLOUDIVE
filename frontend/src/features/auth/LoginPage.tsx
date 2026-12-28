@@ -3,7 +3,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Navigate } from 'react-router'
 import { api, take } from '@/api/client'
 import { Button } from '@/components/Button'
-import { BrandMark } from '@/components/Icon'
+import { Brand } from '@/components/Icon'
 import { Toast } from '@/components/Toast'
 import { ROLE, type Role } from '@/lib/codes'
 import { useMe } from './useMe'
@@ -19,9 +19,8 @@ export function LoginPage() {
   if (me.data) return <Navigate to="/" replace />
   return (
     <main className="login">
-      <h1 className="brand">
-        <BrandMark />
-        비용 조사관
+      <h1 className="logo">
+        <Brand />
       </h1>
       {import.meta.env.DEV ? (
         <section aria-labelledby="dev-login">

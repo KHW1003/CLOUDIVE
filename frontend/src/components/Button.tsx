@@ -12,7 +12,7 @@ export function Button({ primary, pending, disabled, className = '', ...rest }: 
     <button
       type="button"
       {...rest}
-      className={`${primary ? 'primary' : 'outline-button'} ${className}`.trim()}
+      className={`${primary ? 'primary' : 'secondary'} ${className}`.trim()}
       disabled={disabled || pending}
       aria-busy={pending || undefined}
     />

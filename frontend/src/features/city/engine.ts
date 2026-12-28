@@ -1,0 +1,736 @@
+/** 도시 화면의 움직이는 부분. 멈춰 있는 도시와 달리는 경비원을 두 장으로 나눠 그려서,
+    경비원이 움직이는 동안 도시는 다시 그리지 않는다 */
+import type { Place } from '@/lib/cost'
+import { rateChange } from '@/lib/format'
+import { look } from '@/lib/look'
+import {
+  drawBeam,
+  drawBlock,
+  drawBuilding,
+  drawGround,
+  fade,
+  fitCity,
+  floorOf,
+  isInside,
+  project,
+  readPalette,
+  standUp,
+  TILT,
+  trace,
+  type Area,
+  type Building,
+  type Fit,
+  type Palette,
+  type Point,
+  type Standing,
+  type View,
+} from './draw'
+import type { GuardModel } from './guard'
+import { GUARD } from './size'
+import { createPatrol, type Patrol } from './patrol'
+import { planCity, roadsOf, type Block, type Land, type Roads } from './plan'
+
+export type CityPlace = Place & Building
+
+type Options = {
+  /** 가장 높은 건물의 값. 날짜를 넘겨도 높이의 기준이 바뀌지 않게 밖에서 정한다 */
+  most: number
+  onPick: (id: string | null) => void
+  onHover: (id: string | null) => void
+  /** 처음 방향에서 돌아가 있는지 */
+  onTurn: (turned: boolean) => void
+}
+
+const PHONE = 700
+const LABEL_GAP = 12
+const GROW = 520
+
+type LabelSpot = Point & { from: Point | null }
+type Leader = { from: Point; to: Point }
+type LabelLayout = { taken: Area[]; leaders: Leader[] }
+
+function crosses(area: Area, { from, to }: Leader) {
+  if (
+    Math.max(from.x, to.x) < area.left ||
+    Math.min(from.x, to.x) > area.right ||
+    Math.max(from.y, to.y) < area.top ||
+    Math.min(from.y, to.y) > area.bottom
+  ) return false
+  const dx = to.x - from.x
+  const dy = to.y - from.y
+  const x = (area.left + area.right) / 2 - from.x
+  const y = (area.top + area.bottom) / 2 - from.y
+  return Math.abs(dx * y - dy * x) <=
+    (Math.abs(dx) * (area.bottom - area.top) + Math.abs(dy) * (area.right - area.left)) / 2
+}
+const TAU = Math.PI * 2
+/** 손을 뗀 뒤 도는 빠르기의 한계(라디안/초)와 느려지는 정도 */
+const FASTEST = 4
+const SLOWING = 3.2
+const MARK = 2.2
+
+export function createCity(box: HTMLElement, options: Options) {
+  const [still, live] = box.querySelectorAll('canvas') as unknown as [
+    HTMLCanvasElement,
+    HTMLCanvasElement,
+  ]
+  const ground = document.createElement('canvas')
+  const pens = [still, live, ground].map((canvas) => canvas.getContext('2d'))
+  if (pens.some((pen) => !pen)) return null
+  const [stillPen, livePen, groundPen] = pens as [
+    CanvasRenderingContext2D,
+    CanvasRenderingContext2D,
+    CanvasRenderingContext2D,
+  ]
+
+  let { most } = options
+  let places: CityPlace[] = []
+  let layout = ''
+  let land: Land
+  let blocks: Block[] = []
+  let patrol: Patrol | null = null
+  let model: GuardModel | null = null
+  let palette: Palette
+  let size = { width: 0, height: 0, dpr: 1 }
+  let fit: Fit
+  let view: View
+  let standing: Standing[] = []
+  let values = new Map<string, Building>()
+  let grow: { from: Map<string, Building>; start: number } | null = null
+  let turn = 0
+  /** 손을 뗀 뒤에 남은 빠르기와, 버튼을 눌렀을 때 돌아갈 방향 */
+  let speed = 0
+  let aim: number | null = null
+  let wasTurned = false
+  let picked: string | null = null
+  let hovered: string | null = null
+  /** 아래 표에서 가리킨 팀. undefined 면 없음 */
+  let pointed: string | null | undefined
+  let drag: { x: number; turn: number; moved: boolean; last: number; at: number; speed: number } | null = null
+  let areas: Area[] = []
+  let marks: { id: string; left: number }[] = []
+  let [frame, before, time] = [0, 0, 0]
+  let [shown, closed, groundDirty] = [true, false, true]
+
+  const moving = () =>
+    look.read().motion && !matchMedia('(prefers-reduced-motion: reduce)').matches
+  const element = (kind: string, id: string) =>
+    box.querySelector<HTMLElement>(`[data-${kind}="${CSS.escape(id)}"]`)
+
+  /** 경고, 주의, 그다음 나머지. 사이사이에 이상 없는 곳도 살펴본다 */
+  function rounds(roads: Roads) {
+    const all = blocks.flatMap((block) => block.plots)
+    const open = all.filter((plot) => roads.isOpen(plot.cell))
+    const plots = open.length > 1 ? open : all
+    const gradeOf = (id: string) => places.find((place) => place.id === id)?.grade ?? null
+    const found = plots.filter((plot) => gradeOf(plot.id))
+    found.sort((a, b) => +(gradeOf(a.id) === 'caution') - +(gradeOf(b.id) === 'caution'))
+    const rest = plots.filter((plot) => !gradeOf(plot.id))
+    return found.length > 0
+      ? rest.flatMap((plot, n) => (n % 2 === 0 ? [found[(n / 2) % found.length]!, plot] : [plot]))
+      : rest
+  }
+
+  function plan() {
+    const teams = [...new Set(places.map((place) => place.team))]
+    const next = JSON.stringify(places.map((place) => [place.team, place.id]))
+    if (next !== layout) {
+      layout = next
+      land = planCity(
+        teams.map((team) => ({
+          team,
+          ids: places.filter((place) => place.team === team).map((place) => place.id),
+        })),
+      )
+      blocks = land.blocks
+      patrol = null
+      groundDirty = true
+    }
+  }
+
+  function measure() {
+    const { clientWidth: width, clientHeight: height } = box
+    if (!width || places.length === 0) return
+    plan()
+    const dpr = Math.min(2, window.devicePixelRatio || 1)
+    size = { width, height, dpr }
+    areas = quiet()
+    // 양옆의 글과 원그래프를 비켜서 가운데에 놓는다. 한 바퀴 돌려도 겹치지 않는 크기다
+    // 가운데에 걸친 회전 버튼은 도시 아래에 있으므로 옆 너비로 세지 않는다
+    const sides = areas.filter(({ left, right }) => right < width / 2 || left > width / 2)
+    const beside = Math.max(0, ...sides.map((area) => Math.min(area.right, width - area.left)))
+    fit = fitCity(land, { width, height, side: beside ? beside - 6 : width < PHONE ? 8 : 40 })
+    box.style.setProperty('--need', `${fit.need}px`)
+    // 자리가 아직 없으면 그리지 않는다. 높이가 생기면 다시 불린다
+    if (!height) return void (size = { width: 0, height: 0, dpr })
+    for (const canvas of [still, live, ground]) {
+      canvas.width = Math.round(width * dpr)
+      canvas.height = Math.round(height * dpr)
+    }
+    groundDirty = true
+    view = project(fit, turn)
+    reroute()
+    model?.setSize(guardWidth() * dpr * 1.5)
+    paint()
+  }
+
+  /** 도시가 바뀌거나 돌아가면 앞이 트인 길을 다시 찾는다 */
+  function reroute() {
+    const roads = openRoads()
+    if (patrol) patrol.setPlots(rounds(roads), roads)
+    else patrol = createPatrol(roads, rounds(roads), (di, dj) => view.angle(di, dj))
+    if (!moving()) patrol.stand(picked ?? undefined)
+  }
+
+  const guardTall = () => Math.max(36, 46 * fit.scale)
+  const guardWidth = () => (guardTall() * GUARD.width) / GUARD.tall
+
+  /** 다 자란 도시에서, 자리마다 앞 건물이 경비원을 얼마나 가리는지 재 둔다 */
+  function openRoads() {
+    const grown = standUp(blocks, new Map(places.map((place) => [place.id, place])), most, view)
+    return roadsOf(
+      blocks,
+      (cell) => hiddenAt(view.at(cell), grown),
+      ({ i, j }) => i * view.u.y + j * view.v.y > 6 * fit.scale,
+    )
+  }
+  function hiddenAt(at: Point, buildings: Standing[]) {
+    const [w, h] = [guardWidth() * 0.5, guardTall()]
+    const front = buildings.filter((building) => building.center.y > at.y + 2)
+    const body = [-0.5, 0, 0.5].flatMap((x) =>
+      [0, 0.2, 0.4, 0.6, 0.8, 1].map((y) => ({ x: at.x + x * w, y: at.y - y * h })),
+    )
+    return body.filter((p) => front.some((item) => isInside(p, item.outline))).length / body.length
+  }
+
+  /** 글과 원그래프가 도시 위에 놓이는 넓은 화면에서만 그 자리를 비운다 */
+  function quiet(): Area[] {
+    const frame = box.getBoundingClientRect()
+    const over = box.closest('.city-stage')?.querySelectorAll('[data-over-city]') ?? []
+    return [...over]
+      .filter((item) => getComputedStyle(item).position === 'absolute')
+      .map((item) => {
+        const { left, right, top, bottom } = item.getBoundingClientRect()
+        return { left: left - frame.left, right: right - frame.left, top: top - frame.top, bottom: bottom - frame.top }
+      })
+  }
+
+  function clear(pen: CanvasRenderingContext2D) {
+    pen.setTransform(1, 0, 0, 1, 0, 0)
+    pen.clearRect(0, 0, still.width, still.height)
+    pen.setTransform(size.dpr, 0, 0, size.dpr, 0, 0)
+    pen.lineJoin = pen.lineCap = 'round'
+  }
+
+  /** 멈춰 있는 도시와 이름표 */
+  function paint() {
+    if (closed || !size.width) return
+    view = project(fit, turn)
+    areas = quiet()
+    if (groundDirty) {
+      clear(groundPen)
+      drawGround(groundPen, palette, fit, view, { x: size.width, y: size.height }, areas)
+      groundDirty = false
+    }
+    clear(stillPen)
+    stillPen.drawImage(ground, 0, 0, size.width, size.height)
+    const active = hovered ?? picked
+    const teamOf = (id: string) => places.find((place) => place.id === id)?.team
+    const team = pointed !== undefined ? pointed : active ? teamOf(active) : undefined
+    for (const block of blocks) drawBlock(stillPen, palette, block, view, block.team === team)
+    standing = standUp(blocks, values, most, view)
+    for (const building of standing) {
+      drawBuilding(stillPen, palette, building, most, view, building.id === active)
+      // 한 팀을 볼 때는 다른 팀을 흐리게 한다
+      if (team !== undefined && teamOf(building.id) !== team) fade(stillPen, palette, building)
+    }
+    for (const block of blocks) {
+      element('team', String(block.team))?.classList.toggle('on', block.team === team)
+    }
+    placeNames(placeLabels())
+    placeHits()
+    wake()
+    if (!moving()) paintGuard()
+  }
+
+  function placeSign(sign: HTMLElement, spots: LabelSpot[], layout: LabelLayout, color?: string) {
+    const { taken, leaders } = layout
+    const bounds = sign.getBoundingClientRect()
+    const w = Math.ceil(bounds.width)
+    const h = Math.ceil(bounds.height)
+    const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value))
+    const first = spots[0]!
+    const candidate = ({ x, y, from }: LabelSpot) => {
+      const left = clamp(x - w / 2, 8, size.width - w - 8)
+      const top = clamp(y - h / 2, 8, size.height - h - 8)
+      const area = { left, top, right: left + w, bottom: top + h }
+      if (taken.some((other) =>
+        area.left < other.right + LABEL_GAP && area.right + LABEL_GAP > other.left &&
+        area.top < other.bottom + LABEL_GAP && area.bottom + LABEL_GAP > other.top
+      )) return null
+      const edge = { left: left - 4, top: top - 4, right: area.right + 4, bottom: area.bottom + 4 }
+      if (leaders.some((line) => crosses(edge, line))) return null
+      const line = from && {
+        from,
+        to: {
+          x: clamp(from.x, left, area.right),
+          y: clamp(from.y, top, area.bottom),
+        },
+      }
+      if (line && taken.some((other) => crosses(other, line))) return null
+      return { area, line }
+    }
+
+    let found = null
+    for (const spot of spots) {
+      found = candidate(spot)
+      if (found) break
+    }
+    // 위쪽이 막히면 이미 놓인 이름표의 양옆과 아래까지 살펴본다
+    if (!found) {
+      const xs = new Set([first.x, 8 + w / 2, size.width - 8 - w / 2])
+      const ys = new Set([first.y, 8 + h / 2, size.height - 8 - h / 2])
+      for (const area of taken) {
+        xs.add(area.left - LABEL_GAP - w / 2)
+        xs.add(area.right + LABEL_GAP + w / 2)
+        ys.add(area.top - LABEL_GAP - h / 2)
+        ys.add(area.bottom + LABEL_GAP + h / 2)
+      }
+      for (const { from, to } of leaders) {
+        xs.add(Math.min(from.x, to.x) - LABEL_GAP - w / 2)
+        xs.add(Math.max(from.x, to.x) + LABEL_GAP + w / 2)
+        ys.add(Math.min(from.y, to.y) - LABEL_GAP - h / 2)
+        ys.add(Math.max(from.y, to.y) + LABEL_GAP + h / 2)
+      }
+      let distance = Infinity
+      const from = spots.find((spot) => spot.from)?.from ?? null
+      for (const x of xs) {
+        for (const y of ys) {
+          const next = (x - first.x) ** 2 + (y - first.y) ** 2
+          if (next >= distance) continue
+          const free = candidate({ x, y, from })
+          if (!free) continue
+          found = free
+          distance = next
+        }
+      }
+    }
+
+    sign.style.visibility = found ? 'visible' : 'hidden'
+    if (!found) return
+    const { area, line } = found
+    taken.push(area)
+    sign.style.transform = `translate(${area.left}px, ${area.top}px)`
+    if (!line) return
+    leaders.push(line)
+    const { from, to } = line
+    if (color) {
+      stillPen.strokeStyle = palette.bg
+      stillPen.lineWidth = 4
+      trace(stillPen, [from, to])
+      stillPen.stroke()
+    }
+    stillPen.strokeStyle = color ?? palette.secondary
+    stillPen.lineWidth = color ? 2 : 1
+    trace(stillPen, [from, to])
+    stillPen.stroke()
+    if (color) {
+      stillPen.beginPath()
+      stillPen.arc(from.x, from.y, 3, 0, TAU)
+      stillPen.fillStyle = color
+      stillPen.fill()
+      stillPen.strokeStyle = palette.bg
+      stillPen.lineWidth = 1
+      stillPen.stroke()
+    }
+  }
+
+  /** 알림이 없는 건물의 팀 팻말만 따로 놓는다 */
+  function placeNames(layout: LabelLayout) {
+    for (const block of blocks) {
+      const sign = element('team', String(block.team))
+      const own = standing.filter(({ id }) => block.plots.some((plot) => plot.id === id))
+      const normal = own.filter((item) => !item.grade)
+      if (!sign) continue
+      if (normal.length === 0) {
+        sign.style.visibility = 'hidden'
+        continue
+      }
+      const [w, h] = [sign.offsetWidth, sign.offsetHeight]
+      // 도는 동안 앞 모서리가 바뀔 때 팻말이 튀지 않게 두 모서리 사이를 지나간다
+      const floor = floorOf(block, view)
+      const pull = floor.map((p) => Math.exp((p.y - floor[2].y) / (7 * fit.scale)))
+      const x = floor.reduce((all, p, n) => all + p.x * pull[n]!, 0) / pull.reduce((a, b) => a + b)
+      const below = { x, y: floor[2].y + 12 + h / 2, from: null }
+      const above = normal
+        .sort((a, b) => b.height - a.height)
+        .map(({ roof, box: top }) => {
+          const from = { x: (roof[0].x + roof[2].x) / 2, y: (roof[0].y + roof[2].y) / 2 }
+          return { x: from.x, y: Math.max(h / 2 + 8, top[0].y - 14), from }
+        })
+      const sides = [floor[3], floor[1]].map((p) => ({ x: p.x, y: p.y + 10 + h / 2, from: null }))
+      const clearOfBuildings = (at: Point) => ![-w / 2, 0, w / 2].some((dx) =>
+        standing.some((item) => !own.includes(item) && isInside({ x: at.x + dx, y: at.y }, item.outline)),
+      )
+      const higher = above.map((spot) => ({ ...spot, y: spot.y - h - LABEL_GAP }))
+      const spots = normal.length < own.length
+        ? [...above, ...higher]
+        : [...[below].filter(clearOfBuildings), ...above, ...sides.filter(clearOfBuildings), ...higher]
+      placeSign(sign, spots, layout)
+    }
+  }
+
+  /** 글자판으로 고를 수 있게 건물마다 놓은 단추의 자리 */
+  function placeHits() {
+    for (const { id, roof, base } of standing) {
+      const hit = element('hit', id)
+      if (!hit) continue
+      const [left, top] = [base[3].x, roof[0].y]
+      hit.style.transform = `translate(${left}px, ${top}px)`
+      hit.style.width = `${base[1].x - left}px`
+      hit.style.height = `${base[2].y - top}px`
+    }
+  }
+
+  /** 알림 이름표를 먼저 놓고 지붕과 연결선의 자리를 비워 둔다 */
+  function placeLabels(): LabelLayout {
+    const found = standing
+      .filter((building) => building.grade)
+      .sort((a, b) => a.roof[0].y - b.roof[0].y)
+      .map(({ id, roof, grade }) => ({
+        id,
+        grade,
+        top: roof[0].y,
+        from: { x: (roof[0].x + roof[2].x) / 2, y: (roof[0].y + roof[2].y) / 2 },
+      }))
+    const layout: LabelLayout = {
+      taken: [...areas],
+      leaders: found.map(({ from }) => ({ from, to: from })),
+    }
+    for (const { id, grade, top, from } of found) {
+      const label = element('label', id)
+      if (!label || !grade) continue
+      const y = top - label.offsetHeight / 2 - 22
+      const side = label.offsetWidth / 2 + 18
+      placeSign(label, [
+        { x: from.x, y, from },
+        { x: from.x - side, y, from },
+        { x: from.x + side, y, from },
+      ], layout, palette[grade])
+    }
+    return layout
+  }
+
+  /** 순찰하는 경비원, 손전등, 확인 표시 */
+  function paintGuard() {
+    clear(livePen)
+    if (!patrol || !model) return
+    const { guard } = patrol
+    const at = view.at(guard.at)
+    // 건물 뒤를 지날 때는 모자만 지붕 위로 나오지 않게 통째로 사라진다
+    const visible = 1 - Math.max(0, Math.min(1, (hiddenAt(at, standing) - 0.1) / 0.2))
+    livePen.globalAlpha = visible
+    const tall = guardTall()
+    const unit = tall / GUARD.tall
+    const [w, h] = [guardWidth(), GUARD.height * unit]
+
+    livePen.fillStyle = '#00000026'
+    livePen.beginPath()
+    livePen.ellipse(at.x, at.y, tall * 0.29, tall * 0.13, 0, 0, Math.PI * 2)
+    livePen.fill()
+
+    const target = standing.find((building) => building.id === guard.target?.id)
+    if (target && guard.light > 0.05) {
+      const [sin, cos] = [Math.sin(guard.angle), Math.cos(guard.angle)]
+      const [side, front] = [42 * cos + 82 * sin, 82 * cos - 42 * sin]
+      const lamp = {
+        x: at.x + side * unit,
+        y: at.y - (111 * Math.cos(TILT) - front * Math.sin(TILT)) * unit,
+      }
+      drawBeam(livePen, palette, lamp, target, guard.seen, guard.light)
+    }
+    const picture = model.draw(guard, moving() ? time : 0)
+    livePen.drawImage(picture, at.x - w / 2, at.y - h + GUARD.foot * unit, w, h)
+
+    livePen.globalAlpha = 1
+
+    // 앞에 있는 건물에 가린 부분을 지우면 아래 장의 건물이 보인다
+    livePen.globalCompositeOperation = 'destination-out'
+    livePen.fillStyle = '#000'
+    for (const building of standing) {
+      if (building.center.y <= at.y + 2 || Math.abs(building.center.x - at.x) > 160 * fit.scale) continue
+      trace(livePen, building.outline, true)
+      livePen.fill()
+      // 앞 건물의 투명한 상자는 선만 앞으로 나온다
+      const { roof, box: top } = building
+      livePen.lineWidth = 1.4
+      for (const n of [0, 1, 2, 3] as const) {
+        trace(livePen, [roof[n], top[n], top[(n + 1) % 4]!])
+        livePen.stroke()
+      }
+    }
+    livePen.globalCompositeOperation = 'source-over'
+
+    for (const { id, left } of marks) {
+      const building = standing.find((item) => item.id === id)
+      if (building) drawMark(building, Math.min(1, left / 0.5))
+    }
+  }
+
+  function drawMark({ roof }: Standing, opacity: number) {
+    const x = (roof[0].x + roof[2].x) / 2
+    const y = (roof[0].y + roof[2].y) / 2 - 20 * Math.max(0.8, fit.scale)
+    livePen.save()
+    livePen.globalAlpha = opacity
+    livePen.fillStyle = palette.ink
+    livePen.beginPath()
+    livePen.arc(x, y, 9, 0, Math.PI * 2)
+    livePen.fill()
+    livePen.strokeStyle = palette.bg
+    livePen.lineWidth = 1.8
+    trace(livePen, [{ x: x - 3.8, y }, { x: x - 1, y: y + 3 }, { x: x + 4, y: y - 3.2 }])
+    livePen.stroke()
+    livePen.restore()
+  }
+
+  function step(now: number) {
+    frame = 0
+    if (closed) return
+    const seconds = before ? Math.min(0.05, (now - before) / 1000) : 0
+    before = now
+    time += seconds
+    const growing = grow !== null
+    if (grow) {
+      const t = moving() ? Math.min(1, (now - grow.start) / GROW) : 1
+      const eased = 1 - (1 - t) ** 3
+      const { from } = grow
+      values = new Map(
+        places.map((place) => {
+          const old = from.get(place.id) ?? { ...place, recent: 0 }
+          const between = (a: number, b: number) => a + (b - a) * eased
+          return [
+            place.id,
+            {
+              ...place,
+              recent: between(old.recent, place.recent),
+              average: between(old.average, place.average),
+            },
+          ]
+        }),
+      )
+      if (t === 1) grow = null
+    }
+    const turning = aim !== null || speed !== 0
+    if (turning) spin(seconds)
+    if (growing || turning) paint()
+    if (moving() && patrol) {
+      const done = patrol.tick(seconds)
+      const calm = done && !places.find((place) => place.id === done.id)?.grade
+      marks = marks.map((mark) => ({ ...mark, left: mark.left - seconds })).filter((mark) => mark.left > 0)
+      if (calm) marks.push({ id: done.id, left: MARK })
+      paintGuard()
+    }
+    wake()
+  }
+  function setTurn(next: number) {
+    turn = next
+    groundDirty = true
+    const turned = Math.abs(turn - TAU * Math.round(turn / TAU)) > 0.02
+    if (turned !== wasTurned) options.onTurn((wasTurned = turned))
+  }
+  /** 버튼을 눌렀으면 그 방향까지, 손을 뗐으면 느려져서 설 때까지 돈다 */
+  function spin(seconds: number) {
+    if (aim !== null) {
+      const left = aim - turn
+      const near = Math.abs(left) < 0.003
+      setTurn(near ? aim : turn + left * Math.min(1, seconds * 7))
+      if (near) aim = null
+    } else {
+      setTurn(turn + speed * seconds)
+      speed *= Math.exp(-SLOWING * seconds)
+      if (Math.abs(speed) < 0.04) speed = 0
+    }
+    if (aim === null && speed === 0) {
+      view = project(fit, turn)
+      reroute()
+    }
+  }
+  function turnTo(next: number) {
+    speed = 0
+    if (moving()) aim = next
+    else {
+      setTurn(next)
+      view = project(fit, turn)
+      reroute()
+      paint()
+    }
+    wake()
+  }
+
+  /** 움직일 것이 있을 때만 다음 장을 그린다 */
+  function wake() {
+    if (frame || closed || !shown || document.hidden || !size.width) return
+    if (!grow && aim === null && speed === 0 && !(moving() && model)) {
+      before = 0
+      return
+    }
+    frame = requestAnimationFrame(step)
+  }
+  function sleep() {
+    cancelAnimationFrame(frame)
+    frame = before = 0
+  }
+
+  const spot = (event: PointerEvent): Point => {
+    const { left, top } = box.getBoundingClientRect()
+    return { x: event.clientX - left, y: event.clientY - top }
+  }
+  const under = (p: Point) => standing.findLast((building) => isInside(p, building.outline))?.id ?? null
+  function hover(id: string | null) {
+    if (id === hovered) return
+    hovered = id
+    still.classList.toggle('hit', id !== null)
+    options.onHover(id)
+    paint()
+    // 설명은 화면이 새로 그려진 다음에 그 건물 옆으로 옮긴다
+    requestAnimationFrame(placeTip)
+  }
+  function placeTip() {
+    const tip = box.querySelector<HTMLElement>('.city-tip')
+    const building = standing.find((item) => item.id === hovered)
+    if (!tip || !building) return
+    const [w, h] = [tip.offsetWidth, tip.offsetHeight]
+    const right = building.base[1].x + 10
+    const x = right + w + 8 < size.width ? right : building.base[3].x - w - 10
+    const y = Math.max(8, Math.min(size.height - h - 8, building.roof[1].y - h / 2))
+    tip.style.transform = `translate(${Math.max(8, x)}px, ${y}px)`
+  }
+  const down = (event: PointerEvent) => {
+    if (event.button !== 0) return
+    speed = 0
+    aim = null
+    drag = { x: event.clientX, turn, moved: false, last: event.clientX, at: event.timeStamp, speed: 0 }
+    still.setPointerCapture(event.pointerId)
+  }
+  const move = (event: PointerEvent) => {
+    if (drag) {
+      const gap = event.clientX - drag.x
+      if (Math.abs(gap) > 5) drag.moved = true
+      if (!drag.moved) return
+      // 앞쪽 가장자리를 잡고 돌리는 것처럼 손을 따라 돈다. 끝없이 돌릴 수 있다
+      setTurn(drag.turn - gap / fit.radius)
+      const seconds = (event.timeStamp - drag.at) / 1000
+      if (seconds > 0) {
+        const now = -(event.clientX - drag.last) / fit.radius / seconds
+        const mixed = drag.speed * 0.4 + now * 0.6
+        drag.speed = Math.max(-FASTEST, Math.min(FASTEST, mixed))
+        drag.last = event.clientX
+        drag.at = event.timeStamp
+      }
+      hover(null)
+      paint()
+    } else if (event.pointerType === 'mouse') hover(under(spot(event)))
+  }
+  const up = (event: PointerEvent) => {
+    if (!drag) return
+    const { moved, at, speed: left } = drag
+    drag = null
+    if (!moved) return options.onPick(under(spot(event)))
+    // 멈췄다가 뗐으면 그 자리에 선다
+    if (!moving() || event.timeStamp - at > 80 || Math.abs(left) < 0.3) return turnTo(turn)
+    speed = left
+    wake()
+  }
+  const cancel = () => {
+    if (drag?.moved) turnTo(turn)
+    drag = null
+    hover(null)
+  }
+  still.addEventListener('pointerdown', down)
+  still.addEventListener('pointermove', move)
+  still.addEventListener('pointerup', up)
+  still.addEventListener('pointercancel', cancel)
+  still.addEventListener('pointerleave', () => drag || hover(null))
+
+  const recolor = () => {
+    const { theme } = look.read()
+    palette = readPalette(document.documentElement)
+    model?.setDark(theme === 'dark')
+    groundDirty = true
+    sleep()
+    if (!moving()) patrol?.stand(picked ?? undefined)
+    paint()
+  }
+  palette = readPalette(document.documentElement)
+  const offLook = look.subscribe(recolor)
+  const resized = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure)
+  if (resized) resized.observe(box)
+  else window.addEventListener('resize', measure)
+  const seen = typeof IntersectionObserver === 'undefined' ? null : new IntersectionObserver(([entry]) => {
+    shown = entry!.isIntersecting
+    if (shown) wake()
+    else sleep()
+  })
+  seen?.observe(box)
+  const onHidden = () => (document.hidden ? sleep() : wake())
+  document.addEventListener('visibilitychange', onHidden)
+  // 글꼴이 들어오면 이름표의 폭이 달라진다
+  void document.fonts?.ready.then(paint)
+
+  void import('./guard').then(({ createGuard }) => {
+    if (closed) return
+    model = createGuard(TILT)
+    model?.setDark(look.read().theme === 'dark')
+    if (size.width) model?.setSize(guardWidth() * size.dpr * 1.5)
+    if (moving()) wake()
+    else paint()
+  })
+
+  return {
+    update(next: CityPlace[], tallest: number) {
+      const first = places.length === 0
+      places = next
+      most = tallest
+      for (const place of places) {
+        if (!place.grade) continue
+        const heading = element('label', place.id)?.querySelector('b')
+        if (heading) heading.dataset.rate = rateChange(place.recent / place.average - 1)
+      }
+      grow = { from: first ? new Map(next.map((place) => [place.id, { ...place, recent: place.average }])) : values, start: performance.now() }
+      if (first) values = grow.from
+      measure()
+      wake()
+    },
+    pick(id: string | null) {
+      picked = id
+      if (id && moving()) patrol?.call(id)
+      else if (!moving()) patrol?.stand(id ?? undefined)
+      paint()
+    },
+    focus: hover,
+    /** 한 팀만 또렷하게. undefined 면 모두 보인다 */
+    point(team: string | null | undefined) {
+      pointed = team
+      paint()
+    },
+    /** 왼쪽(-1)이나 오른쪽(1)으로 반의반의 반 바퀴 */
+    rotate(way: 1 | -1) {
+      turnTo((aim ?? turn) - (way * TAU) / 8)
+    },
+    /** 처음 방향으로. 가까운 쪽으로 돈다 */
+    straighten() {
+      turnTo(TAU * Math.round(turn / TAU))
+    },
+    destroy() {
+      closed = true
+      sleep()
+      offLook()
+      if (resized) resized.disconnect()
+      else window.removeEventListener('resize', measure)
+      seen?.disconnect()
+      document.removeEventListener('visibilitychange', onHidden)
+      model?.destroy()
+    },
+  }
+}
+export type City = NonNullable<ReturnType<typeof createCity>>

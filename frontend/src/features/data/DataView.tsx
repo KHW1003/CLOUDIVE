@@ -1,0 +1,121 @@
+/** S-11 데이터 관리의 모양: 기준일 넘기기와 데이터 점검 */
+import { useState, type ReactNode } from 'react'
+import { Button } from '@/components/Button'
+import { DataTable } from '@/components/DataTable'
+import { ConfirmDialog } from '@/components/Dialog'
+import { cost, monthDay } from '@/lib/format'
+
+export type QualityCheck = {
+  name: string
+  count: number
+  /** 그 줄을 어떻게 했는지 */
+  result: string
+  /** 그대로 씀, 뺌, 사람이 봐야 함 */
+  kind: 'ok' | 'cut' | 'look'
+}
+
+type Props = {
+  baseDate: string
+  /** 새로 찾은 건과, 그 가운데 담당 팀을 모르는 건 */
+  found: number
+  noTeam: number
+  checks: QualityCheck[]
+  /** 비용 도시. 핵심 한 문장을 넣어 돌려준다 */
+  city: (headline: ReactNode) => ReactNode
+  /** 마지막 날이면 넘길 수 없다 */
+  onNextDay?: () => void
+  onTags: () => void
+  onReset: () => void
+}
+
+export function DataView(props: Props) {
+  const { baseDate, found, noTeam, checks, city, onNextDay, onTags, onReset } = props
+  const [resetting, setResetting] = useState(false)
+  const most = Math.max(0, ...checks.map((check) => check.count))
+  const total = checks.find((check) => check.name.includes('전체'))
+    ?? checks.find((check) => check.kind === 'ok' && check.count === most)
+  const count = total?.count ?? most
+  const rows = checks
+    .filter((check) => check !== total)
+    .toSorted((a, b) => Number(b.kind === 'look') - Number(a.kind === 'look'))
+  return (
+    <>
+      {city(
+        <>
+          {found > 0 ? (
+            <>
+              <h1>평소보다 많이 쓴 곳 {found}건을 찾았습니다.</h1>
+              <p className="lead">작성자에게 알렸습니다. {noTeam}건은 담당 팀을 모릅니다.</p>
+            </>
+          ) : (
+            <>
+              <p className="base-date">기준일은 {monthDay(baseDate)}입니다.</p>
+              <h1 className="lead">알림 기준을 넘은 곳이 없습니다.</h1>
+            </>
+          )}
+          <div className="acts">
+            {onNextDay ? (
+              <Button primary onClick={onNextDay}>
+                다음 날로 넘기기
+              </Button>
+            ) : (
+              <>
+                <Button primary onClick={onTags}>
+                  담당 팀 정하기
+                </Button>
+                <Button onClick={() => setResetting(true)}>되돌리기</Button>
+              </>
+            )}
+          </div>
+        </>,
+      )}
+      <section>
+        <h2>
+          데이터 점검 <span className="check-total">전체 {cost(count)}줄</span>
+        </h2>
+        <DataTable
+          caption="데이터 점검"
+          rows={rows}
+          rowKey={(check) => check.name}
+          columns={[
+            { label: '점검한 것', cell: (check) => check.name },
+            { label: '줄 수', number: true, cell: (check) => cost(check.count) },
+            {
+              label: '전체에서 차지하는 크기',
+              cell: (check) => (
+                <span className="bar line-share" aria-hidden="true">
+                  <i
+                    className="fill"
+                    style={{
+                      width: `${count > 0 ? (check.count / count) * 100 : 0}%`,
+                      minWidth: check.count > 0 ? '2px' : 0,
+                    }}
+                  />
+                </span>
+              ),
+            },
+            {
+              label: '처리',
+              cell: (check) =>
+                check.kind === 'look' ? <b>{check.result}</b> : check.result,
+            },
+          ]}
+        />
+        <p className="note">줄 수만 보여 주고 원본 값은 보여 주지 않습니다.</p>
+      </section>
+      {resetting && (
+        <ConfirmDialog
+          title="처음 상태로 되돌립니까?"
+          actionLabel="되돌리기"
+          onClose={() => setResetting(false)}
+          onConfirm={() => {
+            setResetting(false)
+            onReset()
+          }}
+        >
+          <p>건, 요청서, 알림과 시작일부터의 탐지 결과와 월간 요약이 모두 지워집니다.</p>
+        </ConfirmDialog>
+      )}
+    </>
+  )
+}

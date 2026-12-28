@@ -29,7 +29,7 @@ def create_app(config: Config | None = None) -> FastAPI:
     config = config or get_config()
     # /docs 는 개발할 때만 켠다
     docs = {"docs_url": None, "redoc_url": None, "openapi_url": None} if config.is_prod else {}
-    app = FastAPI(title="비용 조사관 API", version="0.1.0", **docs)
+    app = FastAPI(title="CLOUDIVE API", version="0.1.0", **docs)
     add_error_handlers(app)
     add_origin_check(app, config)
 
