@@ -19,5 +19,5 @@ def update_cases(db: Session, run_id: int) -> None:
 
 
 def backfill(db: Session) -> None:
-    """시작일 이전을 미리 탐지한다. 건과 알림은 만들지 않는다."""
+    """시작일 이전 35일을 미리 탐지한다. 건과 알림은 만들지 않는다."""
     not_ready("해원", "backfill")

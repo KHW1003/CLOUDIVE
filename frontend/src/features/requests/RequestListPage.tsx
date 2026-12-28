@@ -1,4 +1,4 @@
-/** S-06 요청서 목록 (담당 채은). API 설계서 A-1 에서 제안한 화면이다 */
+/** S-06 요청서 목록 F-06-12 (담당 채은). GET /api/requests?sort=recent */
 import { Empty } from '@/components/PageState'
 
 export function RequestListPage() {
