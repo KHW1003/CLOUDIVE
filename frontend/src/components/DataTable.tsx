@@ -4,6 +4,8 @@ export type Column<Row> = {
   label: string
   /** 숫자는 오른쪽에 맞춘다 */
   number?: boolean
+  /** 휴대폰에서 첫 줄에 둘 값과 둘째 줄에 이어 적을 값 */
+  mobile?: 'grade' | 'name' | 'result' | 'value' | 'detail' | 'labeled'
   cell: (row: Row) => ReactNode
 }
 
@@ -15,15 +17,21 @@ type Props<Row> = {
   rowKey: (row: Row) => string | number
 }
 
-/** 휴대폰에서는 줄마다 카드로 바뀐다 (F-00-04) */
+/** 휴대폰에서 열의 자리를 정한 표는 한 건을 짧게 모아 보여 준다 */
 export function DataTable<Row>({ caption, columns, rows, rowKey }: Props<Row>) {
+  const compact = columns.some((column) => column.mobile !== undefined)
   return (
-    <table className="data-table">
+    <table className={compact ? 'data-table compact' : 'data-table'}>
       <caption className="sr-only">{caption}</caption>
       <thead>
         <tr>
           {columns.map((column) => (
-            <th key={column.label} scope="col" className={column.number ? 'number' : undefined}>
+            <th
+              key={column.label}
+              scope="col"
+              data-mobile={column.mobile}
+              className={column.number ? 'number' : undefined}
+            >
               {column.label}
             </th>
           ))}
@@ -36,8 +44,14 @@ export function DataTable<Row>({ caption, columns, rows, rowKey }: Props<Row>) {
               <td
                 key={column.label}
                 data-label={column.label}
+                data-mobile={compact ? column.mobile ?? 'detail' : undefined}
                 className={column.number ? 'number' : undefined}
               >
+                {compact && (
+                  <span className={column.mobile === 'labeled' ? 'mobile-label' : 'mobile-label sr-only'}>
+                    {column.label}{' '}
+                  </span>
+                )}
                 {column.cell(row)}
               </td>
             ))}

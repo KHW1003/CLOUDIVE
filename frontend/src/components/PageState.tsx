@@ -26,7 +26,7 @@ export function Empty({ reason, children }: { reason: string; children?: ReactNo
 }
 
 const HomeLink = () => (
-  <Link to="/" className="outline-button link-button">
+  <Link to="/" className="secondary">
     홈으로 가기
   </Link>
 )

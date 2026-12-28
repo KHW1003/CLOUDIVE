@@ -1,0 +1,288 @@
+/* 첫 장면: 왼쪽에 핵심 문장, 가운데에 비용 도시, 오른쪽에 팀별 원그래프 */
+.city-stage { position: relative; max-width: none; margin-inline: calc(var(--side) * -1); width: auto; }
+main > .city-stage { max-width: none; width: calc(100% + var(--side) * 2); }
+.city-text {
+  position: absolute;
+  z-index: 5;
+  top: 30px;
+  left: max(var(--side), calc((100% - 1440px) / 2 + var(--side)));
+  width: 290px;
+}
+.city-text .big {
+  margin: 2px 0;
+  font-size: min(24px, calc(440px / var(--long, 6)));
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: -.035em;
+}
+.city-share {
+  position: absolute;
+  z-index: 5;
+  top: 26px;
+  right: max(var(--side), calc((100% - 1440px) / 2 + var(--side)));
+  width: 264px;
+}
+.city-share h3 { margin-bottom: 14px; padding-top: 12px; border-top: 1px solid var(--ink); font-size: 16px; }
+.city-share .donut { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.city-share .donut svg { width: 206px; margin-inline: auto; }
+.city-share .donut li { padding-block: 4px; line-height: 1.4; }
+.city-share .donut ul:has(small) {
+  display: grid;
+  grid-template-columns: 11px minmax(0, 1fr) repeat(3, max-content);
+  column-gap: 6px;
+}
+.city-share .donut ul:has(small) li { grid-column: 1 / -1; }
+@container legend (min-width: 230px) {
+  .city-share .donut ul:has(small) li {
+    grid-template-columns: subgrid;
+    column-gap: inherit;
+    font-size: 13px;
+  }
+  .city-share .donut ul:has(small) li :is(b, em, small) {
+    grid-area: auto;
+    text-align: right;
+    font-size: 13px;
+  }
+}
+.metric { color: var(--secondary); font-size: 15px; }
+.big {
+  display: block;
+  margin: 0 0 2px -3px;
+  font-size: clamp(60px, 6.6vw, 94px);
+  font-weight: 400;
+  line-height: 1.06;
+  letter-spacing: -.068em;
+}
+.metric-rate { color: var(--muted); font-size: 15px; }
+.metric-rate b { color: var(--ink); font-weight: 680; }
+.city-text h1 { margin-top: 20px; font-size: clamp(27px, 2.4vw, 32px); }
+.city-text h1 em.warning { color: var(--warning); }
+.city-text h1 em.caution { color: var(--caution); }
+.city-text .lead { margin-top: 6px; color: var(--secondary); font-size: 15px; line-height: 1.6; }
+.city-text .acts { margin-top: 16px; }
+
+/* 도시 아래 가운데에 표로 보기와 돌리기 */
+.city-tools {
+  position: absolute;
+  z-index: 5;
+  left: 50%;
+  bottom: 14px;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: max-content;
+}
+.small-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 13px;
+  border: 1px solid var(--line-strong);
+  background: var(--bg);
+  color: var(--secondary);
+  font-size: 14px;
+  font-weight: 560;
+}
+.small-button:hover { background: var(--hover); }
+.small-button .icon { width: 15px; height: 15px; }
+
+.city-view { position: relative; }
+.city-tools [aria-label="오른쪽으로 돌리기"] .icon { scale: -1 1; }
+.city { position: relative; height: var(--need, 640px); overflow: hidden; }
+.city canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.city-still { cursor: grab; touch-action: pan-y; }
+.city-still:active { cursor: grabbing; }
+.city-still.hit { cursor: pointer; }
+.city-live { z-index: 2; pointer-events: none; }
+.city > :is(span, button) { position: absolute; top: 0; left: 0; }
+.city-team {
+  z-index: 1;
+  padding: 1px 8px 2px;
+  border: 1px solid var(--line-strong);
+  border-radius: 3px;
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 650;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.city-team.on { border-color: var(--ink); background: var(--ink); color: var(--bg); }
+.city-hit { z-index: 1; pointer-events: none; }
+.city-label {
+  z-index: 3;
+  display: grid;
+  width: max-content;
+  max-width: calc(100% - 16px);
+  padding: 3px 8px 4px;
+  background: var(--bg);
+  text-align: left;
+  line-height: 1.35;
+}
+.city-label b { display: flex; align-items: center; gap: 5px; font-size: 15px; font-weight: 700; white-space: nowrap; }
+.city-label .icon { width: 15px; height: 15px; }
+.city-label span { color: var(--ink); font-size: 13px; font-weight: 650; overflow-wrap: anywhere; }
+.city-label i { font-style: normal; }
+.city-label span i { color: var(--secondary); font-weight: 400; }
+.city-label.warning b { color: var(--warning); }
+.city-label.caution b { color: var(--caution); }
+.city-label:hover span { text-decoration: underline; text-underline-offset: 3px; }
+.city-tip {
+  position: absolute;
+  z-index: 4;
+  top: 0;
+  left: 0;
+  padding: 11px 15px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--round);
+  background: var(--surface);
+  color: var(--secondary);
+  font-size: 14px;
+  pointer-events: none;
+}
+.city-tip b { display: block; color: var(--ink); font-size: 15px; }
+.city-tip .where { display: block; color: var(--ink); }
+.city-tip strong { margin-left: 8px; color: var(--ink); }
+.city-name {
+  position: absolute;
+  z-index: 3;
+  bottom: 64px;
+  left: max(var(--side), calc((100% - 1440px) / 2 + var(--side)));
+  font-size: 15px;
+}
+.city-name small { margin-left: 6px; color: var(--muted); font-size: 13px; font-weight: 400; letter-spacing: 0; }
+.city-key {
+  position: absolute;
+  z-index: 3;
+  left: max(var(--side), calc((100% - 1440px) / 2 + var(--side)));
+  bottom: 14px;
+  display: grid;
+  grid-template-columns: repeat(2, max-content);
+  gap: 3px 16px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.city-key span { display: inline-flex; align-items: center; gap: 7px; }
+.city-key span:last-child { grid-column: 1 / -1; }
+.city-key i { width: 11px; height: 15px; border: 1px solid var(--building-edge); }
+.city-key i.warning { border-color: var(--warning-roof); background: var(--warning-roof); }
+.city-key i.caution { border-color: var(--caution-roof); background: var(--caution-roof); }
+
+/* 날짜 자: 끌거나 재생해서 지난 날의 도시를 본다 */
+.ruler {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 12px var(--side) 10px;
+  border-block: 1px solid var(--line);
+}
+.ruler .play { display: grid; flex: none; place-items: center; width: 36px; height: 36px; background: var(--ink); color: var(--bg); }
+.ruler .play .icon { width: 15px; height: 15px; fill: currentColor; stroke: none; }
+.ruler > b { flex: none; font-size: 14px; font-weight: 600; color: var(--secondary); }
+.days-scroll { display: contents; }
+.day-pick { display: none; }
+.days-line { position: relative; flex: 1; height: 42px; margin: 0 16px; }
+.days-line::before { content: ""; position: absolute; inset: 5px 0 auto; height: 1px; background: var(--line-strong); }
+.days-line span {
+  position: absolute;
+  top: 5px;
+  left: calc(var(--day-position) * 100%);
+  display: grid;
+  justify-items: center;
+  width: 28px;
+  margin-left: -14px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 22px;
+}
+.days-line span::before { content: ""; width: 1px; height: 8px; margin-bottom: 4px; background: var(--dim); }
+/* 달이 바뀌는 날에는 줄 위에 달을 적는다 */
+.days-line small { position: absolute; top: -20px; color: var(--secondary); font-size: 12px; font-weight: 600; white-space: nowrap; }
+.days-line .on { color: var(--bg); font-weight: 700; }
+.days-line .on::before { width: 2px; background: var(--ink); }
+.days-line .on b { width: 28px; border-radius: 3px; background: var(--ink); text-align: center; }
+.days-line .found::after { content: ""; position: absolute; top: -8px; width: 6px; height: 6px; background: var(--warning-roof); transform: rotate(45deg); }
+.days-line input { position: absolute; inset: -6px -14px; width: calc(100% + 28px); margin: 0; opacity: 0; cursor: ew-resize; }
+.days-line:focus-within { outline: 2px solid var(--ink); outline-offset: 6px; }
+.city-table { padding: 26px max(var(--side), calc((100% - 1440px) / 2 + var(--side))) 40px calc(max(var(--side), calc((100% - 1440px) / 2 + var(--side))) + 350px); }
+.city-table > .small-button { display: flex; margin: 0 0 14px auto; }
+
+@media (min-width: 1280px) and (max-width: 1439px) {
+  .city-share .donut { gap: 8px; }
+  .city-share .donut svg { width: 172px; }
+  .city-share .donut li { padding-block: 3px; }
+}
+@media (max-width: 1279px) {
+  .city-stage { display: grid; grid-template-columns: minmax(0, 1fr) 470px; grid-template-areas: "text share" "city city" "ruler ruler"; }
+  .city-text { grid-area: text; position: static; width: auto; max-width: 620px; padding: 28px var(--side) 0; }
+  .city-share { grid-area: share; position: static; width: auto; padding: 28px var(--side) 0 0; }
+  .city-share .donut { grid-template-columns: 160px minmax(0, 1fr); gap: 18px; }
+  .city-share .donut svg { width: 100%; }
+  .city-view, .city-table { grid-area: city; min-width: 0; }
+  .ruler { grid-area: ruler; }
+  .city-table { padding: 28px var(--side) 32px; }
+}
+@media (max-width: 860px) {
+  .city-stage { grid-template-columns: minmax(0, 1fr); grid-template-areas: "text" "city" "ruler" "share"; }
+  .city-share { padding: 28px var(--side); border-bottom: 1px solid var(--line); }
+}
+@media (max-width: 700px) {
+  .big { font-size: 66px; }
+  .city-label b { font-size: 13px; }
+  .city-label b[data-rate] { gap: 0; font-size: 0; }
+  .city-label b[data-rate]::after { content: attr(data-rate); margin-left: 5px; font-size: 13px; }
+  .city-label span { font-size: 0; }
+  .city-label span i { color: var(--ink); font-size: 12px; font-weight: 650; }
+  .city-label { padding: 2px 5px; }
+  .city-team { padding: 0 5px; font-size: 11px; }
+  .city-share .donut { grid-template-columns: minmax(0, 1fr); }
+  .city-share .donut svg { width: 210px; }
+  .city-tools { position: static; transform: none; width: auto; flex-wrap: wrap; padding-bottom: 12px; }
+  .city-name { position: static; padding: 0 var(--side); }
+  .city-key { position: static; padding: 4px var(--side) 14px; }
+  .ruler { min-width: 0; gap: 10px; padding: 4px var(--side) 6px; }
+  .ruler .play { width: 44px; height: 44px; }
+  .days-scroll {
+    display: block;
+    flex: 1;
+    min-width: 0;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    touch-action: pan-x pan-y;
+  }
+  .days-line {
+    display: flex;
+    width: max-content;
+    height: 44px;
+    margin: 22px 0 0;
+  }
+  .days-line::before { inset: 0 22px auto; }
+  .days-line span {
+    position: relative;
+    top: 0;
+    left: auto;
+    flex: 0 0 44px;
+    width: 44px;
+    height: 44px;
+    margin: 0;
+    align-content: start;
+    user-select: none;
+  }
+  .days-line .day-pick {
+    position: absolute;
+    inset: 0;
+    display: block;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+  .days-line .day-pick:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
+  .days-line input { inset: 0; width: 100%; height: 44px; pointer-events: none; }
+  .days-line:focus-within { outline: none; }
+  .days-line:has(input:focus-visible) .on { outline: 2px solid var(--ink); outline-offset: -2px; }
+}

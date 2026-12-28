@@ -13,16 +13,18 @@ export function Icon({ name }: { name: IconName }) {
   )
 }
 
-export function BrandMark() {
+/** 서비스 표시와 이름 */
+export function Brand() {
   return (
-    <svg className="brand-mark" viewBox="0 0 32 36" fill="none" aria-hidden="true">
-      <path d="M2 11 16 3l14 8-14 8z" fill="currentColor" />
-      <path
-        d="m2 16 14 8 14-8M2 21l14 8 14-8M2 26l14 8 14-8"
-        stroke="currentColor"
-        strokeWidth="1.65"
-        strokeLinejoin="round"
-      />
-    </svg>
+    <>
+      <svg viewBox="0 0 40 40" aria-hidden="true">
+        <circle cx="20" cy="20" r="20" />
+        <g transform="rotate(-45 20 20)">
+          <circle cx="12.5" cy="20" r="4.7" />
+          <path d="M17.2 20H32M25.5 20v4.5M30.7 20v6" />
+        </g>
+      </svg>
+      CLOUDIVE
+    </>
   )
 }

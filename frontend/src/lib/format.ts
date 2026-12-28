@@ -44,3 +44,17 @@ export function rateChange(value: Value) {
 /** 서버의 UTC 시각을 한국 시각으로. "2026-11-20T00:12:00Z" → "2026-11-20 09:12" */
 export const dateTime = (value: string | null | undefined) =>
   value == null ? NONE : seoul.format(new Date(value))
+
+/** 사용량. 2218.4 → "2,218", 10.92 → "10.9" */
+export const quantity = (value: number) =>
+  value >= 100 ? whole.format(value) : oneDigit.format(value)
+
+/** 단가만 소수 둘째 자리까지 쓴다. 2.678 → "2.68" */
+export const unitPrice = (value: number) => value.toFixed(2)
+
+/** "2026-06-03" → "6월 3일" */
+export const monthDay = (date: string) => `${+date.slice(5, 7)}월 ${+date.slice(8, 10)}일`
+
+/** "2026-06-03" → "6월 3일(수)" */
+export const monthDayWeek = (date: string) =>
+  `${monthDay(date)}(${'일월화수목금토'[new Date(`${date}T00:00:00Z`).getUTCDay()]})`

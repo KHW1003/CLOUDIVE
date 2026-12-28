@@ -1,50 +1,10 @@
+/* 관측 보고서: 따뜻한 종이 바탕에 가는 선으로 그린 도면.
+   화면마다 가장 중요한 숫자 하나를 크게 두고, 그 옆에 그래프를 놓는다 */
 :root {
-  --font: 'Pretendard Variable', Pretendard, 'Noto Sans KR', sans-serif;
-  --mono: 'Cascadia Mono', Consolas, monospace;
-  --s1: 4px;
-  --s2: 8px;
-  --s3: 12px;
-  --s4: 16px;
-  --s5: 20px;
-  --s6: 24px;
-  --s7: 32px;
-  --s8: 40px;
-  --s9: 48px;
-  --xs: 11px;
-  --sm: 12px;
-  --body-sm: 13px;
-  --body: 14px;
-  --md: 15px;
-  --lg: 17px;
-  --xl: 20px;
-  --xxl: 24px;
-  --radius: 4px;
-  --rail: clamp(164px, 13.2vw, 206px);
-  --gutter: clamp(30px, 3.15vw, 60px);
-  --header: 68px;
-  --transition: 220ms;
-  --ease: cubic-bezier(.2,.7,.3,1);
-  --bg: #1c1d1e;
-  --rail-bg: #191a1b;
-  --surface: #242526;
-  --surface-high: #2d2e2e;
-  --hover: #282929;
-  --ink: #f3f1e9;
-  --secondary: #cbc9c2;
-  --muted: #aaa9a4;
-  --dim: #999a96;
-  --line: #393a3a;
-  --line-strong: #50514f;
-  --fine: #303131;
-  --warning: #ff7958;
-  --caution: #e8b45f;
-  --focus: #f3f1e9;
-  --overlay: rgba(10,11,11,.70);
-  color-scheme: dark;
-}
-:root[data-theme="light"] {
+  color-scheme: light;
+
+  /* 종이와 글자 */
   --bg: #f7f7f4;
-  --rail-bg: #efefeb;
   --surface: #ffffff;
   --surface-high: #e4e5e0;
   --hover: #edede8;
@@ -52,12 +12,129 @@
   --secondary: #42443f;
   --muted: #5f615b;
   --dim: #6b6d66;
+
+  /* 선 */
   --line: #d6d7d1;
   --line-strong: #b5b7af;
   --fine: #e2e3dd;
+
+  /* 색은 늘어난 비용에만 쓴다. 경고는 붉은색, 주의는 갈색 */
   --warning: #b52e13;
+  --warning-face: #f28a6e;
+  --warning-side: #dd694e;
+  --warning-stripe: #b63116;
+  --warning-roof: #df4b29;
   --caution: #84550d;
-  --focus: #242522;
-  --overlay: rgba(36,37,34,.36);
-  color-scheme: light;
+  --caution-face: #eed19a;
+  --caution-side: #d8ad64;
+  --caution-stripe: #946115;
+  --caution-roof: #c99034;
+
+  /* 비용 도시와 그래프의 선 */
+  --grid: #777b72;
+  --grid-cross: #686c63;
+  --grid-opacity: .20;
+  --district: #8c8f86;
+  --district-fill: #e1e3db;
+  --district-active: #c2c5bb;
+  --building-left: #e1e2dc;
+  --building-right: #c5c8c0;
+  --building-top: #f2f3ee;
+  --building-line: #666a62;
+  --building-line-dark: #50544e;
+  --building-roof: #848980;
+  --building-edge: #595e54;
+  --expected: #555a51;
+  /* 도시 밖의 그래프 막대 */
+  --bar: #bdc1b7;
+  --bar-more: #6c7167;
+  /* 원그래프: 늘어난 비용의 색과 헷갈리지 않게 먹의 진하기로만 나눈다 */
+  --share-1: #2b2c29;
+  --share-2: #55584f;
+  --share-3: #71756a;
+  --share-4: #a0a499;
+  --share-5: #bfc3b8;
+  --share-6: #dadcd4;
+  --on-share-4: var(--ink);
+  /* 외곽선의 굵기와 진하기, 다른 팀을 볼 때 덮는 정도 */
+  --edge-weight: .8;
+  --edge-opacity: .7;
+  --fade: .72;
+  --beam: #ffdf8a;
+  --shade: rgb(36 37 34 / 36%);
+
+  --side: 48px;
+  --page: 1160px;
+  --round: 4px;
+}
+@media not print {
+  [data-theme=dark] {
+    color-scheme: dark;
+
+  /* 종이와 글자 */
+  --bg: #1c1d1e;
+  --surface: #242526;
+  --surface-high: #2d2e2e;
+  --hover: #282929;
+  --ink: #f3f1e9;
+  --secondary: #cbc9c2;
+  --muted: #aaa9a4;
+  --dim: #999a96;
+
+  /* 선 */
+  --line: #393a3a;
+  --line-strong: #50514f;
+  --fine: #303131;
+
+  /* 색은 늘어난 비용에만 쓴다. 경고는 붉은색, 주의는 갈색 */
+  --warning: #ff7958;
+  --warning-face: #8d3524;
+  --warning-side: #612a20;
+  --warning-stripe: #ff6540;
+  --warning-roof: #ff825f;
+  --caution: #e8b45f;
+  --caution-face: #805e2d;
+  --caution-side: #5e4826;
+  --caution-stripe: #e8aa46;
+  --caution-roof: #f0c074;
+
+  /* 비용 도시와 그래프의 선 */
+  --grid: #767874;
+  --grid-cross: #9b9d98;
+  --grid-opacity: .23;
+  --district: #b9bab3;
+  --district-fill: #323433;
+  --district-active: #555652;
+  --building-left: #434646;
+  --building-right: #303333;
+  --building-top: #6a6d6a;
+  --building-line: #a9aba4;
+  --building-line-dark: #7d807b;
+  --building-roof: #b9bbb3;
+  --building-edge: #fbfaf4;
+  --expected: #dcddd6;
+  --bar: #5a5d5a;
+  --bar-more: #b4b7ae;
+  --share-1: #f3f1e9;
+  --share-2: #cbcac2;
+  --share-3: #a6a7a0;
+  --share-4: #868882;
+  --share-5: #62645f;
+  --share-6: #484a47;
+  --on-share-4: var(--bg);
+  --edge-weight: 1.35;
+  --edge-opacity: 1;
+  --fade: .52;
+    --beam: #ffeeb8;
+    --shade: rgb(10 11 11 / 70%);
+  }
+}
+@media print {
+  :root, [data-theme=dark] {
+    color-scheme: light;
+    --bg: var(--surface);
+  }
+}
+@media (max-width: 700px) {
+  :root { --side: 18px; }
 }

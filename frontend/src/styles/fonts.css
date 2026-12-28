@@ -1,0 +1,7 @@
+/* Wanted Sans 글꼴. 라이선스는 fonts/OFL.txt */
+@font-face {
+  font-family: "Wanted Sans";
+  src: url("./fonts/WantedSansVariable.woff2") format("woff2");
+  font-weight: 400 1000;
+  font-display: swap;
+}

@@ -1,0 +1,213 @@
+/** S-04 건 목록. 경고 먼저, 같은 등급이면 많이 늘어난 것부터 */
+import { DataTable } from '@/components/DataTable'
+import { RowLink, Search, Seg, Select } from '@/components/Filters'
+import { GradeLabel } from '@/components/Labels'
+import { Figure, PageHead } from '@/components/PageHead'
+import { TurnBoxes, type TurnRow } from '@/components/charts/TurnBoxes'
+import { CASE_STATUS, GRADE, type CaseKind, type CaseStatus, type Grade } from '@/lib/codes'
+import { teamName, type Place } from '@/lib/cost'
+import { cost, costChange, monthDay, rate } from '@/lib/format'
+
+export type CaseRow = Place & {
+  id: string
+  kind: CaseKind
+  grade: Grade
+  /** 최근 7일 비용. 안 쓰는 곳은 늘어난 비용 대신 이 값을 보여 준다 */
+  recent: number
+  change: number
+  /** 새로 생긴 비용이면 null */
+  rate: number | null
+  /** 지난 기준일부터 줄어드는 중인지 */
+  falling?: boolean
+  investigated: boolean
+  status: CaseStatus
+  /** 지금 누구 차례인지. 끝났으면 null */
+  turn: { label: string; mine: boolean } | null
+  foundOn: string
+  onOpen?: () => void
+}
+
+export type CaseQuery = {
+  state: 'open' | 'closed' | 'all'
+  look: '' | Grade | 'idle'
+  status: '' | CaseStatus
+  team: string
+  text: string
+}
+export const ALL_OPEN: CaseQuery = { state: 'open', look: '', status: '', team: '', text: '' }
+
+type Props = {
+  query: CaseQuery
+  onChange: (query: CaseQuery) => void
+  /** 조건에 맞는 건 */
+  rows: CaseRow[]
+  /** 거르기 전, 끝나지 않은 건의 수와 차례 */
+  open: { count: number; warnings: number; turns: TurnRow[] }
+  /** 고를 수 있는 팀 */
+  teams: string[]
+  /** 닫은 건을 표 파일로 받는다 (F-04-03) */
+  onDownload?: () => void
+}
+
+export function CaseListView({ query, onChange, rows, open, teams, onDownload }: Props) {
+  const set = (part: Partial<CaseQuery>) => onChange({ ...query, ...part })
+  const filtered = Boolean(query.look || query.status || query.team || query.text)
+  return (
+    <>
+      <PageHead
+        metric="끝나지 않은 건"
+        big={
+          <>
+            {open.count}
+            <small>건</small>
+          </>
+        }
+        title={
+          open.count === 0
+            ? '끝나지 않은 건이 없습니다.'
+            : open.warnings > 0
+              ? `이 가운데 ${open.warnings}건이 경고입니다.`
+              : '경고는 없습니다.'
+        }
+        figure={
+          open.count > 0 && (
+            <Figure title="지금 누구 차례인가">
+              <TurnBoxes rows={open.turns} />
+            </Figure>
+          )
+        }
+      />
+      <section>
+        <h2>건 목록</h2>
+        <div className="tools">
+          <Seg
+            label="끝났는지"
+            value={query.state}
+            onChange={(state) => set({ state })}
+            options={[
+              { value: 'open', label: '끝나지 않은 건' },
+              { value: 'closed', label: '끝난 건' },
+              { value: 'all', label: '전체' },
+            ]}
+          />
+          <Select
+            label="등급"
+            value={query.look}
+            onChange={(look) => set({ look })}
+            options={[
+              { value: '', label: '모든 등급' },
+              { value: 'warning', label: GRADE.warning },
+              { value: 'caution', label: GRADE.caution },
+              { value: 'idle', label: '안 쓰는 곳' },
+            ]}
+          />
+          <Select
+            label="상태"
+            value={query.status}
+            onChange={(status) => set({ status })}
+            options={[
+              { value: '', label: '모든 상태' },
+              ...Object.entries(CASE_STATUS).map(([value, label]) => ({
+                value: value as CaseStatus,
+                label,
+              })),
+            ]}
+          />
+          <Select
+            label="팀"
+            value={query.team}
+            onChange={(team) => set({ team })}
+            options={[
+              { value: '', label: '모든 팀' },
+              ...teams.map((team) => ({ value: team, label: team })),
+            ]}
+          />
+          <Search label="프로젝트 이름 찾기" value={query.text} onChange={(text) => set({ text })} />
+          {onDownload && query.state === 'closed' && (
+            <button type="button" className="small-button last" onClick={onDownload}>
+              표 파일로 받기
+            </button>
+          )}
+        </div>
+        {rows.length === 0 ? (
+          <div className="none">
+            <p>{filtered ? '조건에 맞는 건이 없습니다.' : '끝나지 않은 건이 없습니다.'}</p>
+            {filtered && (
+              <button
+                type="button"
+                className="small-button"
+                onClick={() => onChange({ ...ALL_OPEN, state: query.state })}
+              >
+                조건 지우기
+              </button>
+            )}
+          </div>
+        ) : (
+          <DataTable
+            caption="건 목록"
+            rows={rows}
+            rowKey={(row) => row.id}
+            columns={[
+              {
+                label: '등급',
+                mobile: 'grade',
+                cell: (row) => <GradeLabel grade={row.grade} kind={row.kind} />,
+              },
+              {
+                label: '프로젝트와 서비스',
+                mobile: 'name',
+                cell: (row) => (
+                  <span className="two-lines mobile-split">
+                    <span>
+                      <RowLink onOpen={row.onOpen}>
+                        {row.project} {row.service}
+                      </RowLink>
+                    </span>
+                    <small className="mobile-detail">
+                      <span className="sr-only">팀 </span>
+                      {teamName(row.team)}
+                    </small>
+                  </span>
+                ),
+              },
+              {
+                label: '늘어난 비용',
+                number: true,
+                mobile: 'value',
+                cell: (row) =>
+                  row.kind === 'idle' ? (
+                    <span className="two-lines idle-cost">
+                      <span>-</span>
+                      <small>7일 동안 {cost(row.recent)}</small>
+                    </span>
+                  ) : (
+                    <span className="two-lines mobile-split">
+                      <b>{costChange(row.change)}</b>
+                      <small className="mobile-detail">
+                        {row.rate === null ? '새 비용' : `${rate(row.rate)} 증가`}
+                        {row.falling && ', 줄어드는 중'}
+                      </small>
+                    </span>
+                  ),
+              },
+              { label: '조사', mobile: 'labeled', cell: (row) => (row.investigated ? '마침' : '아직') },
+              {
+                label: '상태',
+                mobile: 'detail',
+                cell: (row) => (
+                  <span className="two-lines">
+                    {CASE_STATUS[row.status]}
+                    {row.turn && (
+                      <small>{row.turn.mine ? <b>{row.turn.label}</b> : row.turn.label}</small>
+                    )}
+                  </span>
+                ),
+              },
+              { label: '찾은 날', mobile: 'detail', number: true, cell: (row) => monthDay(row.foundOn) },
+            ]}
+          />
+        )}
+      </section>
+    </>
+  )
+}
