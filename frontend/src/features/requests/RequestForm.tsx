@@ -133,7 +133,7 @@ export function RequestForm(props: Props) {
       />
       <form
         id="form"
-        className="split paper-side"
+        className="split paper-side request-sheet"
         ref={form}
         onSubmit={(event) => event.preventDefault()}
       >

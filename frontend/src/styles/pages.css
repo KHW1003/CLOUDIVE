@@ -450,6 +450,8 @@ main:has(> .inbox-reply) { gap: 32px; }
   .evidence-line strong { grid-column: 1; }
   .evidence-text { grid-column: 1; }
   button.evidence-line > :last-child { grid-area: 1 / 2; }
+  .evidence li.compact:has(> button.evidence-line) { padding-block: 0; }
+  .evidence .compact button.evidence-line { min-height: 44px; align-content: center; }
   .page-head.two:has(.picks) { padding-top: 14px; gap: 16px; }
   .page-head:has(.picks) > :has(> .big) {
     display: grid;
@@ -528,12 +530,24 @@ main:has(> .inbox-reply) { gap: 32px; }
   .letter-details { margin-top: 12px; }
   .letter-details > summary { min-height: 44px; font-size: 14px; }
   main .inbox-reply .answer > h2 { margin-bottom: 6px; padding-top: 10px; }
-  .inbox-reply .answer textarea { margin-top: 6px; }
+  .inbox-reply .answer textarea {
+    height: 72px;
+    min-height: 72px;
+    margin-top: 4px;
+    padding: 8px 12px;
+    resize: vertical;
+  }
+  @supports (field-sizing: content) {
+    .inbox-reply .answer textarea {
+      height: auto;
+      field-sizing: content;
+    }
+  }
   .inbox-reply .acts {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 8px;
-    margin-top: 12px;
+    margin-top: 8px;
   }
   .inbox-reply .acts button { min-width: 0; padding-inline: 6px; }
   .inbox-reply .acts .primary:nth-child(3) { grid-column: 1 / -1; }
@@ -592,6 +606,73 @@ main:has(> .inbox-reply) { gap: 32px; }
   .page-head:has(.case-meta) .figure { padding-top: 6px; }
   .page-head:has(.case-meta) .figure > figcaption { margin-bottom: 4px; }
   .page-head:has(.case-meta) .axis { margin-top: 4px; }
+}
+/* 요청서 작성, 승인, 회신 확인 */
+.request-reply {
+  margin: 0 auto;
+  padding: 2px 0 2px 18px;
+  border-left: 3px solid var(--ink);
+  background: var(--bg);
+  color: var(--ink);
+  font-size: clamp(20px, 1.8vw, 24px);
+  font-weight: 560;
+  line-height: 1.55;
+  letter-spacing: -.025em;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+@media screen {
+  main:has(> .request-sheet) > .page-head { padding-top: 30px; }
+  main:has(> .request-sheet) > .page-head .lead { margin-top: 6px; }
+  main:has(> .request-sheet) > .page-head .lead:empty { display: none; }
+  main > .request-sheet, main > .request-reply { margin-top: -32px; }
+  .request-sheet .letter { padding-top: 12px; }
+  .request-sheet .letter-top { align-items: center; gap: 6px 16px; }
+  .request-sheet .letter h2 { margin: 6px 0; padding-bottom: 5px; font-size: 23px; }
+  .request-sheet .letter-increase { margin-top: 10px; }
+  .request-sheet .days input,
+  .request-sheet .version-toggle,
+  .request-sheet .version-column select { min-height: 44px; }
+}
+@media screen and (min-width: 701px) {
+  .request-sheet .stamps { grid-template-columns: repeat(4, 100px); }
+  .request-sheet .stamps li {
+    grid-template-columns: auto auto;
+    grid-template-rows: 22px auto;
+    justify-content: center;
+    gap: 1px 5px;
+    padding: 3px 4px;
+  }
+  .request-sheet .stamps b { width: auto; padding: 0; border: 0; }
+  .request-sheet .stamps .done span { width: 52px; }
+  .request-sheet .stamps small { grid-column: 1 / -1; }
+}
+@media screen and (max-width: 700px) {
+  main:has(> .request-sheet) > .page-head { padding-top: 16px; }
+  main:has(> .request-sheet) > .page-head h1 { font-size: 22px; line-height: 1.3; }
+  main:has(> .request-sheet) > .page-head .lead {
+    margin-top: 4px;
+    font-size: 15px;
+    line-height: 1.45;
+  }
+  .request-reply { padding-left: 12px; font-size: 20px; line-height: 1.5; }
+  .request-sheet .letter { margin-inline: 0; padding-top: 10px; }
+  .request-sheet .letter-top { gap: 4px 12px; }
+  .request-sheet .letter-top > p { gap: 6px; font-size: 14px; }
+  .request-sheet .letter-top time { font-size: 13px; }
+  .request-sheet .stamps { flex: 1 1 156px; width: auto; }
+  .request-sheet .stamps li,
+  .request-sheet .stamps b { font-size: 13px; }
+  .request-sheet .letter h2 {
+    margin: 5px 0;
+    padding-bottom: 4px;
+    font-size: 20px;
+    line-height: 1.35;
+  }
+  .request-sheet .letter-increase { gap: 4px 10px; margin: 8px 0 12px; }
+  .request-sheet .letter-increase > span { flex-basis: auto; font-size: 14px; }
+  .request-sheet .letter > h3 { margin-top: 10px; }
+  .request-sheet .letter-facts { margin: 12px 0 8px; padding-top: 10px; }
 }
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; animation: none !important; }

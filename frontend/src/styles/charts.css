@@ -227,9 +227,17 @@
   .two-bars dd { grid-column: 2; }
   .two-bars dl .bar { grid-area: 2 / 1 / auto / -1; height: 28px; margin-top: 5px; }
   .numbers ol { columns: 2; }
+  .heat { display: flex; flex-direction: column; }
   .heat-row { grid-template-columns: 58px minmax(0, 1fr); font-size: 13px; }
   .heat-row > div { gap: 1px; }
-  .heat-row button { height: 26px; }
+  .heat-row button { height: 40px; touch-action: pan-y; }
+  .heat-now {
+    order: -1;
+    display: block;
+    min-height: 3em;
+    margin: 0 0 8px;
+    line-height: 1.5;
+  }
   .units > div { grid-template-columns: repeat(auto-fill, minmax(28px, 1fr)); gap: 5px; }
   .line-share { min-width: 110px; }
   .donut { grid-template-columns: minmax(0, 1fr); }

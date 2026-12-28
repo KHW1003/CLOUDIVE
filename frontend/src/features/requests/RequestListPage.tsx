@@ -1,4 +1,4 @@
-/** S-06 요청서 목록 F-06-12 (담당 채은). GET /api/requests?sort=recent */
+/** S-06 요청서 목록 F-06-12 (담당 채은). GET /api/requests?sort=due */
 import { Empty } from '@/components/PageState'
 
 export function RequestListPage() {
