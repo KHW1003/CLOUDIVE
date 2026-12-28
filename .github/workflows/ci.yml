@@ -78,15 +78,19 @@ jobs:
     env:
       SITE_HOST: localhost
       DB_PASSWORD: ci-only
+      # 검사하는 컴퓨터가 443 을 이미 쓰고 있다
+      HTTP_PORT: 8080
+      HTTPS_PORT: 8443
+      SITE: https://localhost:8443
     steps:
       - uses: actions/checkout@v7
       - run: docker compose -f compose.prod.yaml up -d --build --wait --wait-timeout 180
       - name: 서버와 DB, 화면, HTTPS, 임시 로그인이 없는지 본다
         run: |
           code() { curl -sk -o /dev/null -w '%{http_code}' "$@"; }
-          curl -skf --retry 10 --retry-all-errors --retry-delay 2 https://localhost/api/health
-          test "$(code https://localhost/cases)" = 200
-          test "$(code http://localhost/)" = 308
-          test "$(code -X POST -H 'Origin: https://localhost' -H 'Content-Type: application/json' -d '{"role":"admin"}' https://localhost/api/dev/login)" = 404
+          curl -skf --retry 10 --retry-all-errors --retry-delay 2 "$SITE/api/health"
+          test "$(code "$SITE/cases")" = 200
+          test "$(code http://localhost:8080/)" = 308
+          test "$(code -X POST -H 'Origin: https://localhost' -H 'Content-Type: application/json' -d '{"role":"admin"}' "$SITE/api/dev/login")" = 404
       - if: failure()
         run: docker compose -f compose.prod.yaml logs --tail 50
