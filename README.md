@@ -22,3 +22,14 @@ git config core.hooksPath .githooks
 - API 키는 `.env`에만 두고, Git에 올리지 않습니다.
 - `samples/`에는 직접 만든 가짜 데이터만 넣습니다.
 - 자세한 규칙은 [CLAUDE.md](CLAUDE.md)에 있습니다.
+
+## 개발
+
+서버는 FastAPI와 PostgreSQL, 화면은 React입니다. 켜는 방법과 기능을 넣는 순서는 [개발 안내](docs/06_개발_안내.md)에 있습니다.
+
+| 폴더 | 내용 |
+|---|---|
+| `backend/` | 서버와 DB 이력 |
+| `frontend/` | 화면 |
+| `docs/` | 단계별 문서 |
+| `samples/` | 직접 만든 가짜 데이터 |

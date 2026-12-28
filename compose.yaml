@@ -1,0 +1,21 @@
+# 개발용 DB. 실행: docker compose up -d
+name: cost-investigator
+services:
+  db:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: app
+      POSTGRES_PASSWORD: app
+      POSTGRES_DB: cost
+    ports:
+      # 내 PC 에서만 접속할 수 있다. 5432 를 이미 쓰고 있으면 DB_PORT 로 바꾼다
+      - "127.0.0.1:${DB_PORT:-5432}:5432"
+    volumes:
+      - db:/var/lib/postgresql
+      - ./docker/db-init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U app -d cost"]
+      interval: 5s
+      retries: 10
+volumes:
+  db:

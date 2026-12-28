@@ -1,0 +1,108 @@
+/* 공통 부품의 모양. 화면마다 필요한 모양은 features 폴더에 따로 둔다 */
+
+/* 메뉴와 위쪽 표시 */
+.nav { flex: 1; overflow-y: auto; }
+.nav-slot { display: contents; }
+.content { outline: none; }
+.content > footer { margin-top: var(--s9); }
+a.icon-button { display: inline-grid; place-items: center; border-radius: var(--radius); }
+.top-left h1, .base-date, .profile { white-space: nowrap; }
+.phone-only { display: none; }
+
+/* 버튼처럼 보이는 링크 */
+.link-button { display: inline-flex; align-items: center; border-radius: var(--radius); text-decoration: none; }
+
+/* 네 가지 상태 */
+.page-state {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--s4);
+  padding: var(--s8) 0;
+}
+/* 틀이 나오기 전에 보여 줄 때 */
+#root > .page-state { padding: var(--s8) var(--gutter); }
+.page-state-title { color: var(--secondary); font-size: var(--md); }
+.skeleton {
+  width: 100%;
+  height: 20px;
+  border-radius: var(--radius);
+  background: var(--surface-high);
+  animation: breathe 1.4s ease-in-out infinite alternate;
+}
+.skeleton:last-child { width: 62%; }
+@keyframes breathe { to { opacity: .45; } }
+
+/* 건과 요청서의 상태 이름 */
+.status-label {
+  display: inline-block;
+  padding: 2px 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: 3px;
+  color: var(--secondary);
+  font-size: var(--sm);
+  white-space: nowrap;
+}
+
+/* 표. base.css 의 칸 순서 규칙 대신 number 로 맞춘다 */
+.data-table th, .data-table td { text-align: left; }
+.data-table th.number, .data-table td.number { text-align: right; }
+.data-table td .grade { justify-content: flex-start; }
+
+/* 글 쓰는 칸 */
+.field { display: grid; gap: var(--s2); color: var(--secondary); font-size: var(--body-sm); font-weight: 600; }
+.field input, .field textarea, .field select {
+  width: 100%;
+  padding: var(--s3);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: var(--body);
+  font-weight: 400;
+}
+.field-error { color: var(--warning); font-size: var(--sm); font-weight: 500; }
+
+/* 로그인 */
+.login {
+  display: grid;
+  align-content: center;
+  gap: var(--s6);
+  width: min(400px, 100% - 40px);
+  min-height: 100dvh;
+  margin: 0 auto;
+}
+.login .brand { height: auto; padding: 0; font-size: var(--xxl); }
+.login h2 { font-size: var(--md); }
+.login p { color: var(--muted); }
+.login-roles { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s2); margin-top: var(--s4); }
+.login-roles button { min-height: 44px; }
+
+/* 공통 부품 보기 (개발용) */
+.parts { display: grid; gap: var(--s8); padding-top: var(--s7); }
+.parts h2 { margin-bottom: var(--s4); font-size: var(--lg); }
+.row { display: flex; flex-wrap: wrap; gap: var(--s2); }
+
+@media (max-width: 680px) {
+  /* 휴대폰에서는 손가락으로 누를 수 있게 키운다 */
+  .outline-button, .primary { min-height: 44px; }
+  .icon-button { width: 40px; height: 40px; }
+  .phone-only { display: block; }
+  .wide-only { display: none; }
+  .avatar { display: none; }
+
+  /* 표는 줄마다 카드로 바꾼다 (F-00-04) */
+  .data-table, .data-table tbody { display: grid; gap: var(--s3); }
+  .data-table thead { display: none; }
+  .data-table tr { display: grid; padding: var(--s3) var(--s4); border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
+  .data-table td, .data-table td.number, .data-table td:first-child, .data-table td:last-child {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--s4);
+    padding: var(--s2) 0;
+    border: 0;
+    text-align: right;
+  }
+  .data-table td::before { content: attr(data-label); color: var(--muted); font-size: var(--sm); text-align: left; }
+}
