@@ -45,3 +45,7 @@ _private/
 *.joblib
 *.pkl
 *.pickle
+
+# 자동으로 만드는 파일
+.ruff_cache/
+frontend/openapi.json
