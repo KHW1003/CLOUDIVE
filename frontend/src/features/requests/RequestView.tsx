@@ -37,7 +37,13 @@ type Props = {
   onHome: () => void
 }
 
-type Scene = { title: string; sub: string; next: string; buttons?: ReactNode }
+type Scene = {
+  title: string
+  sub?: string
+  reply?: string
+  next: string
+  buttons?: ReactNode
+}
 
 export function RequestView(props: Props) {
   const { request, status, people, history, answer } = props
@@ -64,15 +70,13 @@ export function RequestView(props: Props) {
   const waiting = status === 'delivered' || status === 'in_progress'
   return (
     <>
-      <PageHead title={scene.title} sub={scene.sub} />
-      <div className="split paper-side">
+      <PageHead title={scene.title} sub={scene.sub ?? ''} />
+      {scene.reply && <blockquote className="request-reply">{scene.reply}</blockquote>}
+      <div className="split paper-side request-sheet">
         <Letter request={request} status={status} people={people} />
         <div>
           {waiting && <DueRuler request={request} />}
-          <History
-            items={history}
-            shownReply={status === 'done_reply' || status === 'unable_reply' ? answer : undefined}
-          />
+          <History items={history} shownReply={scene.reply} />
         </div>
       </div>
       {closing && (
@@ -138,13 +142,13 @@ function sceneOf(props: Props): Scene | undefined {
     },
     done_reply: {
       title: `${team}이 처리를 마쳤다고 회신했습니다.`,
-      sub: answer,
+      reply: answer,
       next: '회신 내용을 확인했으면 닫으십시오.',
       buttons: finish,
     },
     unable_reply: {
       title: `${team}이 처리할 수 없다고 회신했습니다.`,
-      sub: answer,
+      reply: answer,
       next: '닫거나 새로 요청하십시오.',
       buttons: finish,
     },

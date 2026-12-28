@@ -45,7 +45,7 @@ export function HomeView({ items, spots, rules, action, city }: Props) {
     <>
       {city(
         <>
-          <h1>
+          <h1 className="home-headline">
             {top.project} 비용이 <em className={top.grade}>{rate(top.rate)}</em> 늘었습니다.
           </h1>
           <p className="lead">

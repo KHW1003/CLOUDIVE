@@ -80,7 +80,7 @@ export function ApprovalsView({ request, status, people, history, ...on }: Props
             : `${monthDayWeek(request.dueDate)}까지 회신을 받습니다.`
         }
       />
-      <div className="split paper-side">
+      <div className="split paper-side request-sheet">
         <Letter
           request={request}
           status={status}

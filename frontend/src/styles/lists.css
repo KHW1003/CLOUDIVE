@@ -629,18 +629,57 @@ dialog pre:last-child { margin-bottom: 0; }
     font-size: inherit;
   }
 
+  main:has(> .page-head.two :is(.turns, .due-chart)) { row-gap: 10px; }
+  .page-head.two:has(.turns, .due-chart) { padding-top: 10px; row-gap: 10px; }
+  .page-head:has(.turns, .due-chart) > :has(> .big) {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    align-items: center;
+    gap: 2px 10px;
+  }
+  .page-head:has(.turns, .due-chart) .big {
+    margin: 0;
+    font-size: 36px;
+    line-height: 1.05;
+  }
+  .page-head:has(.turns, .due-chart) .big small { font-size: 13px; }
+  .page-head:has(.turns, .due-chart) .big + h1 {
+    grid-column: 1 / -1;
+    margin-top: 0;
+    font-size: 20px;
+    line-height: 1.3;
+  }
+  .page-head:has(.turns, .due-chart) .figure { padding-top: 6px; }
+  main .page-head:has(.turns, .due-chart) .figure > figcaption { margin-bottom: 4px; }
+  main .page-head:has(.turns, .due-chart) + section > h2 {
+    padding-top: 6px;
+    margin-bottom: 6px;
+    line-height: 1.4;
+  }
+  .page-head:has(.turns, .due-chart) + section .tools {
+    row-gap: 6px;
+    margin-bottom: 6px;
+  }
+
   .turns li {
     grid-template-columns: 78px minmax(0, 1fr) 3.5em;
     gap: 10px;
+    min-height: 30px;
+    padding-block: 4px;
     font-size: 14px;
+    line-height: 1.35;
   }
   .turns .boxes { gap: 4px; }
   .turns .boxes i { width: 18px; height: 18px; }
-  .turns .key { gap: 6px 16px; font-size: 13px; }
+  .turns .key { gap: 6px 16px; margin-top: 6px; font-size: 13px; line-height: 1.5; }
   .due-chart { --due-columns: minmax(0, 30%) minmax(0, 1fr) 5.8em; font-size: 14px; }
   .due-chart > p, .due-chart li { column-gap: 12px; }
-  .due-chart > p b { font-size: 13px; }
-  .due-chart li { min-height: 64px; }
+  .due-chart > p > span { height: 26px; }
+  .due-chart > p > span::after { top: 20px; }
+  .due-chart > p b { font-size: 13px; line-height: 1.4; }
+  .due-chart li { min-height: 40px; }
+  .due-chart li > span:first-child,
+  .due-chart li > span:last-child { padding-block: 1px; line-height: 1.3; }
 
   .notices button {
     grid-template-columns: 18px minmax(0, 1fr) 18px;
@@ -663,10 +702,18 @@ dialog pre:last-child { margin-bottom: 0; }
   .setting .seg button { flex: 1 1 auto; padding-inline: 10px; font-size: 14px; }
   .number-box { gap: 5px; font-size: 14px; }
   .number-box input[type=number] { width: 92px; padding-inline: 8px; }
+  .page-head:has(+ .split.even .rule-table) { padding-top: 12px; margin-bottom: -26px; }
+  .page-head:has(+ .split.even .rule-table) .lead { margin-top: 4px; }
+  .split.even:has(.rule-table) { row-gap: 18px; }
+  main section:has(> .rule-table) > h2 { padding-top: 8px; margin-bottom: 6px; }
   .rule-table thead td { width: 17%; }
   .rule-table thead th { font-size: 13px; }
+  .rule-table thead :is(th, td) { padding-bottom: 4px; }
+  .rule-table tbody :is(th, td) { padding-block: 5px; }
   .rule-table tbody th { font-size: 15px; }
   .rule-table .number-box input { width: 88px; font-size: 18px; }
+  .rule-table ~ .setting { min-height: 56px; padding-block: 6px; }
+  section:has(> .rule-table) .number-box input[type=number] { min-height: 44px; }
   .counts th { font-size: 13px; }
   .counts tbody b { font-size: 16px; }
   .split > .stay { gap: 22px; }

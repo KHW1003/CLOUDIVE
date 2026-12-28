@@ -1,4 +1,4 @@
-/** S-06 요청서 목록 (F-06-12). 최근에 바뀐 것부터 보여 준다 */
+/** S-06 요청서 목록 (F-06-12). 회신을 기다리는 것을 기한이 이른 순서로 먼저 보여 준다 */
 import { DataTable } from '@/components/DataTable'
 import { RowLink, Seg } from '@/components/Filters'
 import { Figure, PageHead } from '@/components/PageHead'
@@ -41,13 +41,19 @@ type Props = {
 }
 
 export function RequestListView({ today, rows, group, onChange }: Props) {
-  const waiting = rows
-    .filter((row) => inGroup('working', row))
-    .sort((a, b) => a.dueDate!.localeCompare(b.dueDate!))
+  const ordered = [...rows].sort((a, b) => {
+    const dueA = inGroup('working', a) ? a.dueDate : null
+    const dueB = inGroup('working', b) ? b.dueDate : null
+    if (dueA !== dueB) {
+      if (dueA === null) return 1
+      if (dueB === null) return -1
+      return dueA.localeCompare(dueB)
+    }
+    return b.changedOn.localeCompare(a.changedOn)
+  })
+  const waiting = ordered.filter((row) => inGroup('working', row))
   const late = waiting.filter((row) => row.dueDate! < today).length
-  const shown = rows
-    .filter((row) => inGroup(group, row))
-    .sort((a, b) => b.changedOn.localeCompare(a.changedOn))
+  const shown = ordered.filter((row) => inGroup(group, row))
   return (
     <>
       <PageHead
