@@ -458,7 +458,7 @@
 - `load`와 `checks`는 마지막으로 성공한 적재의 것이다. 그 뒤에 실패한 적재가 있으면 `failed_at`에 시각이 있고, 데이터는 그대로다.
 - `raw_rows`와 `mart_rows`는 넣은 줄 수다. 읽은 줄 수는 여기에 `excluded`의 `item_count`를 더한 것이다.
 - `totals`는 기준일까지의 합계다. `source`가 `both`인 `cost_mismatch`는 맞지 않는 조합의 수다.
-- `found`는 그날 새로 찾은 건, `no_team`은 그 가운데 담당 팀을 모르는 건이다. 미리 계산한 날(`backfill`)은 건을 만들지 않으므로 둘 다 `null`이다.
+- `found`는 그날 새로 찾은 건, `no_team`은 그 가운데 담당 팀을 모르는 건이다. 미리 계산한 날(`backfill`)이나 탐지가 실패했을 때는 둘 다 `null`이다.
 - 적재 전이면 404(`not_found`)와 "적재한 데이터가 없습니다."를 준다.
 
 ## 5. 팀원끼리 부르는 함수

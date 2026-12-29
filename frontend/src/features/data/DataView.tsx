@@ -22,6 +22,8 @@ type Props = {
   /** 새로 찾은 건과, 그 가운데 담당 팀을 모르는 건. 기준일을 넘긴 적이 없으면 null */
   found: number | null
   noTeam: number
+  /** 마지막 탐지가 실패해 기준일을 넘기지 못했다 (F-11-04) */
+  failed?: boolean
   files: CheckedFile[]
   /** 데이터의 종류와 기간, 두 파일의 합계, 마지막 탐지 */
   facts?: { label: string; value: string }[]
@@ -34,7 +36,7 @@ type Props = {
 }
 
 export function DataView(props: Props) {
-  const { baseDate, found, noTeam, files, facts, city, onNextDay, onTags, onReset } = props
+  const { baseDate, found, noTeam, failed, files, facts, city, onNextDay, onTags, onReset } = props
   const [resetting, setResetting] = useState(false)
   return (
     <>
@@ -49,7 +51,11 @@ export function DataView(props: Props) {
             <>
               <p className="base-date">기준일은 {monthDay(baseDate)}입니다.</p>
               <h1 className="lead">
-                {found === null ? '아직 넘긴 날이 없습니다.' : '새로 찾은 건이 없습니다.'}
+                {failed
+                  ? '탐지에 실패해 기준일을 넘기지 않았습니다.'
+                  : found === null
+                    ? '아직 넘긴 날이 없습니다.'
+                    : '새로 찾은 건이 없습니다.'}
               </h1>
             </>
           )}

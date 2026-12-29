@@ -67,6 +67,7 @@ export function DataPage() {
             baseDate={data.base_date}
             found={data.detection?.found ?? null}
             noTeam={noTeam}
+            failed={data.detection?.status === 'failed'}
             files={toFiles(data)}
             facts={toFacts(data)}
             city={(headline) => (

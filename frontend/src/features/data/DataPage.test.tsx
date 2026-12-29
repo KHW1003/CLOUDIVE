@@ -61,6 +61,13 @@ it('새로 찾은 건과 담당 팀을 모르는 건을 알려 준다', async ()
   screen.getByRole('button', { name: '담당 팀 정하기' })
 })
 
+it('마지막 탐지가 실패했으면 기준일을 넘기지 않았다고 알려 준다', async () => {
+  server.body = { ...STATUS, detection: { ...STATUS.detection, status: 'failed' } }
+  await open()
+  screen.getByText('탐지에 실패해 기준일을 넘기지 않았습니다.')
+  expect(screen.queryByText('아직 넘긴 날이 없습니다.')).toBeNull()
+})
+
 it('마지막 적재가 실패했으면 이전 데이터를 쓴다고 알려 준다', async () => {
   server.body = { ...STATUS, load: { ...STATUS.load, failed_at: '2026-12-29T01:00:00Z' } }
   await open()

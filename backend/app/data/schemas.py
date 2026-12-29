@@ -34,7 +34,7 @@ class FileTotals(ApiModel):
 class DetectionOut(ApiModel):
     base_date: date
     status: RunStatus
-    # 그날 새로 찾은 건. 미리 계산한 날은 건을 만들지 않으므로 null
+    # 그날 새로 찾은 건. 미리 계산한 날이나 실패한 탐지면 null
     found: int | None
     no_team: int | None
 
