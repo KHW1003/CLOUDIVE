@@ -1,15 +1,16 @@
-"""계정 API (담당 채은). 남은 것: POST /auth/login, GET /teams"""
+"""계정 API (담당 채은)."""
 
 from typing import Annotated
 
 from fastapi import APIRouter, Cookie, Response
 
 from app.auth import repository, service
-from app.auth.schemas import AppOut, DevLoginIn, MeOut, UserOut
+from app.auth.schemas import AppOut, DevLoginIn, LoginIn, MeOut, TeamsOut, UserOut
 from app.clock.repository import find_app_state
 from app.common.config import get_config
 from app.common.db import DbSession
 from app.common.errors import ApiError
+from app.common.schemas import NamedRef
 from app.common.security import SESSION_COOKIE, SESSION_HOURS, CurrentUser
 
 # 로그인하지 않아도 부를 수 있는 API 는 public_router 에만 넣는다
@@ -27,6 +28,24 @@ def set_session_cookie(response: Response, token: str) -> None:
         secure=get_config().is_prod,
         samesite="lax",
     )
+
+
+@public_router.post("/auth/login", status_code=204)
+def login(body: LoginIn, response: Response, db: DbSession) -> None:
+    try:
+        user = service.check_login(db, body.email, body.password)
+    except ApiError:
+        # 틀린 횟수와 잠근 시각은 로그인에 실패해도 남긴다
+        db.commit()
+        raise
+    set_session_cookie(response, service.start_session(db, user))
+    db.commit()
+
+
+@router.get("/teams")
+def read_teams(db: DbSession) -> TeamsOut:
+    teams = [NamedRef.model_validate(team) for team in repository.find_teams(db)]
+    return TeamsOut(items=teams, total=len(teams))
 
 
 @router.get("/me")
