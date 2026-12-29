@@ -2,7 +2,7 @@
 
 | 항목 | 내용 |
 |---|---|
-| 문서 버전 | 1.6 |
+| 문서 버전 | 1.8 |
 | 작성일 | 2026-12-23 |
 | 작성 | 해원 |
 | 검토 | 목산, 세환, 채은 |
@@ -436,10 +436,30 @@
 
 | API | 담는 값 |
 |---|---|
-| `GET /api/tags/compliance` | `by_cost` `by_line` `projects`(`project_id`, 빠진 태그 `missing`, `recent_cost`) |
+| `GET /api/tags/compliance` | `by_cost` `by_line` `projects`(`project_id`, 빠진 태그 `missing`(`team` `env`), 최근 28일의 태그 없는 비용 `recent_cost`). 28일에 기록이 없으면 비율은 `null` |
 | `GET /api/cases/{id}/tag-suggestions` | `team` `confidence` `reason`. `reason`은 AI가 아니라 코드가 만든 한 문장이고, 첫째 추천에만 있다 |
 | `GET /api/reports/{month}` | `months`(고를 수 있는 달, 새로운 것부터) `made_on` `daily`(그달의 하루 비용) `teams`(`cost`, 지난달 `previous`) `tag_by_cost` `summary`(`text`, `made_at`) |
 | `POST /api/settings/preview` | `{"current": {"warning": 2, "caution": 3}, "next": {"warning": 1, "caution": 4}}` |
+
+### 4.11 `GET /api/data/status`
+
+```json
+{
+  "data_kind": "synthetic", "first_date": "2026-06-21", "last_date": "2026-12-17", "base_date": "2026-11-20",
+  "load": {"raw_rows": 42862, "mart_rows": 5224, "finished_at": "2026-12-29T00:12:00Z", "failed_at": null},
+  "checks": [
+    {"source": "raw", "check_code": "unreadable", "item_count": 3, "action": "excluded"}
+  ],
+  "totals": {"raw": 5000, "mart": 5020, "difference": 20},
+  "detection": {"base_date": "2026-11-20", "status": "done", "found": 3, "no_team": 1}
+}
+```
+
+- `load`와 `checks`는 마지막으로 성공한 적재의 것이다. 그 뒤에 실패한 적재가 있으면 `failed_at`에 시각이 있고, 데이터는 그대로다.
+- `raw_rows`와 `mart_rows`는 넣은 줄 수다. 읽은 줄 수는 여기에 `excluded`의 `item_count`를 더한 것이다.
+- `totals`는 기준일까지의 합계다. `source`가 `both`인 `cost_mismatch`는 맞지 않는 조합의 수다.
+- `found`는 그날 새로 찾은 건, `no_team`은 그 가운데 담당 팀을 모르는 건이다. 미리 계산한 날(`backfill`)이나 탐지가 실패했을 때는 둘 다 `null`이다.
+- 적재 전이면 404(`not_found`)와 "적재한 데이터가 없습니다."를 준다.
 
 ## 5. 팀원끼리 부르는 함수
 
@@ -573,3 +593,5 @@ frontend/src/
 | 1.4 | 2026-12-28 | 요청서 메뉴의 목록을 `sort=recent`에서 `sort=due`로 바꾸고, 기한이 없는 요청서를 놓는 자리를 정함(3.4, A-1) |
 | 1.5 | 2026-12-29 | 목록의 답 모양을 2.1과 같게 고침(4.9). 권한 테스트는 API를 만든 사람이 같은 PR에 넣는 것으로 작업 점검표와 맞춤(9장). 기준 문서의 버전 번호를 뺌 |
 | 1.6 | 2026-12-29 | 비용 조회(4.6)에 `first_date`와 `usual`을 더하고 `compare`의 모양을 적음 |
+| 1.7 | 2026-12-29 | 데이터 관리(`GET /api/data/status`)의 모양을 더함(4.11) |
+| 1.8 | 2026-12-29 | 태그 준수율의 `missing`과 `recent_cost`가 담는 값을 분명히 적음(4.10) |
