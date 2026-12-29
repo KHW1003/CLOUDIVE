@@ -54,6 +54,8 @@ export const QUALITY_CHECK: Record<string, { name: string; result: string }> = {
   cost_mismatch: { name: '두 파일의 비용이 맞지 않는 조합', result: '확인 필요' },
 }
 
+export const TAG = { team: '팀', env: '환경' } as const
+
 export const RUN_STATUS = { running: '실행 중', done: '끝남', failed: '실패' } as const
 
 export const NO_TEAM = '담당 팀 모름'
