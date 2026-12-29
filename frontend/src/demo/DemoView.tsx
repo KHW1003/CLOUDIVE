@@ -16,7 +16,7 @@ import { RequestView } from '@/features/requests/RequestView'
 import { TagsView } from '@/features/tags/TagsView'
 import { NO_TAG, type CaseStatus } from '@/lib/codes'
 import { teamName } from '@/lib/cost'
-import { addDays } from '@/lib/date'
+import { addDays, daysBetween } from '@/lib/date'
 import { cost, costChange, monthDay, quantity, rate, unitPrice } from '@/lib/format'
 import { withTo } from '@/lib/particle'
 import {
@@ -446,17 +446,24 @@ function Costs({ story, act }: Props) {
   }
   const limited = role === 'receiver'
   const { date } = query
-  const months = [day.slice(0, 7), addDays(`${day.slice(0, 7)}-01`, -1).slice(0, 7)]
+  const [now, before] = [day.slice(0, 7), addDays(`${day.slice(0, 7)}-01`, -1).slice(0, 7)].map(
+    (month) => ({ from: `${month}-01`, to: `${month}${day.slice(7)}` }),
+  )
+  const picked = query.periods ?? { now: now!, before: before! }
   const periods =
     query.mode === 'day'
       ? [date, addDays(date, -1), addDays(date, -7)].map((at) => [at, at] as const)
-      : months.map((month) => [`${month}-01`, `${month}${day.slice(7)}`] as const)
+      : [picked.now, picked.before].map(({ from, to }) => [from, to] as const)
   const visible =
     limited && query.by !== 'team' ? SPOTS.filter((at) => at.team === TOP.team) : SPOTS
   return (
     <CostsView
       query={query}
       baseDate={day}
+      periods={picked}
+      differentLength={
+        daysBetween(picked.now.from, picked.now.to) !== daysBetween(picked.before.from, picked.before.to)
+      }
       firstDate="2026-05-08"
       days={daily(SPOTS, addDays(day, -27), day)}
       heat={groupBy(SPOTS, 'team', (part) => [sum(part, date, date)]).map(({ name }) => {

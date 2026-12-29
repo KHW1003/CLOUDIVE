@@ -78,6 +78,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/costs/daily": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Daily
+         * @description 하루 비용을 전날, 7일 전과 함께. 비우면 기준일이다.
+         */
+        get: operations["read_daily_api_costs_daily_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/costs/compare": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Compare
+         * @description 두 기간의 비용과 차이. 비우면 이번 달과 지난달의 같은 날까지다.
+         */
+        get: operations["read_compare_api_costs_compare_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/data/status": {
         parameters: {
             query?: never;
@@ -132,11 +172,100 @@ export interface components {
              */
             action: "excluded" | "kept";
         };
+        /** CompareOut */
+        CompareOut: {
+            /**
+             * A From
+             * Format: date
+             */
+            a_from: string;
+            /**
+             * A To
+             * Format: date
+             */
+            a_to: string;
+            /**
+             * B From
+             * Format: date
+             */
+            b_from: string;
+            /**
+             * B To
+             * Format: date
+             */
+            b_to: string;
+            /** Different Length */
+            different_length: boolean;
+            total: components["schemas"]["PeriodCosts"];
+            /** Teams */
+            teams: components["schemas"]["PeriodTeam"][];
+        };
+        /** DailyOut */
+        DailyOut: {
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /**
+             * Previous Date
+             * Format: date
+             */
+            previous_date: string;
+            /**
+             * Week Ago Date
+             * Format: date
+             */
+            week_ago_date: string;
+            /** First Date */
+            first_date: string | null;
+            total: components["schemas"]["DayCosts"];
+            /** Teams */
+            teams: components["schemas"]["DayTeam"][];
+            /** Trend */
+            trend: components["schemas"]["TrendDay"][];
+        };
         /**
          * DataKind
          * @enum {string}
          */
         DataKind: "synthetic" | "provided";
+        /** DayCosts */
+        DayCosts: {
+            /** Cost */
+            cost: number | null;
+            /** Previous */
+            previous: number | null;
+            /** Week Ago */
+            week_ago: number | null;
+        };
+        /** DayPlace */
+        DayPlace: {
+            /** Cost */
+            cost: number | null;
+            /** Previous */
+            previous: number | null;
+            /** Week Ago */
+            week_ago: number | null;
+            /** Project Id */
+            project_id: string;
+            /** Service */
+            service: string;
+        };
+        /** DayTeam */
+        DayTeam: {
+            /** Cost */
+            cost: number | null;
+            /** Previous */
+            previous: number | null;
+            /** Week Ago */
+            week_ago: number | null;
+            team: components["schemas"]["NamedRef"] | null;
+            /** Usual */
+            usual: number | null;
+            /** Children */
+            children: components["schemas"]["DayPlace"][] | null;
+        };
         /** DetectionOut */
         DetectionOut: {
             /**
@@ -212,6 +341,40 @@ export interface components {
             /** Name */
             name: string;
         };
+        /** PeriodCosts */
+        PeriodCosts: {
+            /** Cost */
+            cost: number | null;
+            /** Previous */
+            previous: number | null;
+            /** Change */
+            change: number | null;
+        };
+        /** PeriodPlace */
+        PeriodPlace: {
+            /** Cost */
+            cost: number | null;
+            /** Previous */
+            previous: number | null;
+            /** Change */
+            change: number | null;
+            /** Project Id */
+            project_id: string;
+            /** Service */
+            service: string;
+        };
+        /** PeriodTeam */
+        PeriodTeam: {
+            /** Cost */
+            cost: number | null;
+            /** Previous */
+            previous: number | null;
+            /** Change */
+            change: number | null;
+            team: components["schemas"]["NamedRef"] | null;
+            /** Children */
+            children: components["schemas"]["PeriodPlace"][] | null;
+        };
         /** Problem */
         Problem: {
             /** Status */
@@ -262,6 +425,25 @@ export interface components {
          * @enum {string}
          */
         Theme: "system" | "light" | "dark";
+        /** TrendDay */
+        TrendDay: {
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Total */
+            total: number | null;
+            /** Teams */
+            teams: components["schemas"]["TrendTeam"][];
+        };
+        /** TrendTeam */
+        TrendTeam: {
+            /** Team Id */
+            team_id: number | null;
+            /** Cost */
+            cost: number | null;
+        };
         /** UserOut */
         UserOut: {
             /** Id */
@@ -412,6 +594,89 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Default Response */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    read_daily_api_costs_daily_get: {
+        parameters: {
+            query?: {
+                date?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DailyOut"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Default Response */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    read_compare_api_costs_compare_get: {
+        parameters: {
+            query?: {
+                a_from?: string | null;
+                a_to?: string | null;
+                b_from?: string | null;
+                b_to?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompareOut"];
+                };
             };
             /** @description Unprocessable Entity */
             422: {

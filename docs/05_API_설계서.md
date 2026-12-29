@@ -2,7 +2,7 @@
 
 | 항목 | 내용 |
 |---|---|
-| 문서 버전 | 1.5 |
+| 문서 버전 | 1.7 |
 | 작성일 | 2026-12-23 |
 | 작성 | 해원 |
 | 검토 | 목산, 세환, 채은 |
@@ -361,10 +361,10 @@
 
 ```json
 {
-  "date": "2026-11-20", "previous_date": "2026-11-19", "week_ago_date": "2026-11-13",
+  "date": "2026-11-20", "previous_date": "2026-11-19", "week_ago_date": "2026-11-13", "first_date": "2026-06-21",
   "total": {"cost": 1466, "previous": 1479, "week_ago": 1209},
   "teams": [
-    {"team": {"id": 2, "name": "결제팀"}, "cost": 383, "previous": 392, "week_ago": 238,
+    {"team": {"id": 2, "name": "결제팀"}, "cost": 383, "previous": 392, "week_ago": 238, "usual": 214,
      "children": [
        {"project_id": "결제", "service": "Compute", "cost": 261, "previous": 270, "week_ago": 121}
      ]}
@@ -376,6 +376,24 @@
 ```
 
 `trend`는 `date`가 아니라 **기준일까지** 28일이고, 위쪽 막대와 팀·날짜 표가 쓴다. 팀별 합계라서 받는 팀에게도 그대로 준다. 위에서는 `children`을 하나만 적었다. 그날 기록이 없으면 비용이 0이 아니라 `null`이다. 태그가 없는 비용은 `team`이 `null`인 줄로 나온다.
+
+`first_date`는 고를 수 있는 첫날이다. `usual`은 기준일의 최근 7일 앞 28일의 하루 평균이고, 팀과 날짜 표에서 진하기를 정한다. 탐지의 "평소"와 같은 기간이다.
+
+`GET /api/costs/compare`는 아래처럼 준다. `cost`는 a 기간, `previous`는 b 기간, `change`는 둘의 차이다. 그 기간에 기록이 하나도 없으면 `null`이다.
+
+```json
+{
+  "a_from": "2026-11-01", "a_to": "2026-11-20", "b_from": "2026-10-01", "b_to": "2026-10-20",
+  "different_length": false,
+  "total": {"cost": 25310, "previous": 23870, "change": 1440},
+  "teams": [
+    {"team": {"id": 2, "name": "결제팀"}, "cost": 6120, "previous": 4790, "change": 1330,
+     "children": [
+       {"project_id": "결제", "service": "Compute", "cost": 4010, "previous": 2760, "change": 1250}
+     ]}
+  ]
+}
+```
 
 ### 4.7 `POST /api/base-date/next`
 
@@ -574,3 +592,5 @@ frontend/src/
 | 1.3 | 2026-12-28 | 미리 계산하는 35일에 시작일을 넣음(5.3, A-2) |
 | 1.4 | 2026-12-28 | 요청서 메뉴의 목록을 `sort=recent`에서 `sort=due`로 바꾸고, 기한이 없는 요청서를 놓는 자리를 정함(3.4, A-1) |
 | 1.5 | 2026-12-29 | 목록의 답 모양을 2.1과 같게 고침(4.9). 권한 테스트는 API를 만든 사람이 같은 PR에 넣는 것으로 작업 점검표와 맞춤(9장). 기준 문서의 버전 번호를 뺌 |
+| 1.6 | 2026-12-29 | 비용 조회(4.6)에 `first_date`와 `usual`을 더하고 `compare`의 모양을 적음 |
+| 1.7 | 2026-12-29 | 데이터 관리(`GET /api/data/status`)의 모양을 더함(4.11) |
