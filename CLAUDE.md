@@ -146,7 +146,7 @@ cd backend; .venv\Scripts\alembic revision --autogenerate --rev-id 0002 -m "add 
 
 **층을 나눈다.** `router.py`는 주소, 입력, 권한, 저장 끝내기(`db.commit()`) / `service.py`는 규칙과 계산 / `repository.py`는 DB 읽고 쓰기만 한다.
 
-1. **`db.commit()`은 `router.py`에서만 한다.** 중간에 실패하면 모두 되돌리기 위해서다. 예외는 명령을 돌리는 `cli.py`, 기록을 따로 남기는 `call_llm`, `db`를 받지 않고 화면에 답한 뒤에 도는 함수(`investigate_warnings` 등)다. 다음 날로 넘길 때의 저장 순서는 `docs/05_API_설계서.md` 5.2를 따른다.
+1. **`db.commit()`은 `router.py`에서만 한다.** 중간에 실패하면 모두 되돌리기 위해서다. 예외는 명령을 돌리는 `cli.py`, 기록을 따로 남기는 `call_llm`과 `load_data`, `db`를 받지 않고 화면에 답한 뒤에 도는 함수(`investigate_warnings` 등)다. 다음 날로 넘길 때의 저장 순서는 `docs/05_API_설계서.md` 5.2를 따른다.
 2. **오늘은 실제 날짜가 아니라 기준일이다.** `get_base_date(db)`로 얻는다. 비용을 읽는 조회는 모두 기준일까지만 본다. `date.today()`는 쓰지 않는다. 기록용 시각만 `datetime.now(UTC)`로 남긴다.
 3. **건의 상태는 `change_status`로만 바꾼다.** 이 함수가 권한과 `version`을 확인하고, 이력과 알림까지 남긴다. `case.status`에 직접 넣지 않는다.
 4. **권한은 서버가 막는다.** `main.py`의 `FEATURES`에 있는 폴더는 로그인 확인이 저절로 붙고, 역할은 API마다 `require_role(...)`로 정한다. 받는 팀이 다른 팀의 요청서를 열면 403이 아니라 404(`not_found`)다. 볼 수 없는 값은 화면에서 숨기지 말고 서버가 보내지 않는다.

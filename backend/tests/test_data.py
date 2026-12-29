@@ -2,7 +2,7 @@
 
 import csv
 import json
-from collections import Counter, defaultdict
+from collections import Counter
 from datetime import date, timedelta
 from decimal import Decimal
 from pathlib import Path
@@ -90,6 +90,24 @@ def test_load_counts_and_state(db, folder, capsys):
     assert "demo-" not in capsys.readouterr().out
 
 
+def test_line_without_id_is_left_out(db, folder):
+    """줄 번호가 비면 겹쳤는지 알 수 없어 뺀다."""
+    load_data(db)
+    first = totals(db)
+    with (folder / sample.RAW_FILE).open(encoding="utf-8", newline="") as file:
+        row = next(csv.DictReader(file)) | {"line_item_id": ""}
+    with (folder / sample.RAW_FILE).open("a", encoding="utf-8", newline="") as file:
+        csv.DictWriter(file, sample.RAW_COLUMNS, lineterminator="\n").writerow(row)
+    load_data(db)
+    assert totals(db) == first
+    counts = db.scalars(
+        select(QualityCheck.item_count)
+        .where(QualityCheck.source == "raw", QualityCheck.check_code == "required_missing")
+        .order_by(QualityCheck.id)
+    ).all()
+    assert counts[-1] == 5
+
+
 def test_load_twice_gives_the_same(db, folder):
     load_data(db)
     first = totals(db)
@@ -145,21 +163,32 @@ def test_new_files_do_not_mix_with_old_detection(db, folder):
 
 
 def test_demo_days(db, folder):
-    """다음 날을 세 번: 첫날 새 경고, 둘째 날 주의 두 건."""
+    """다음 날을 세 번: 기능 명세서 2장의 사용자 여정에 나오는 건만 그날 생긴다."""
     load_data(db)
     backfill(db)
-    found = defaultdict(set)
+    names = {team.id: team.code for team in db.scalars(select(Team))}
+    found = []
     for n in range(1, 4):
         update_cases(db, detect(db, sample.START + timedelta(days=n)))
-        for case in db.scalars(select(Case)):
-            found[n].add((case.project_id, case.service, case.grade))
-    warning = ("stage-live", "Compute", "warning")
-    assert found[1] == {warning}
-    assert found[2] == {
-        warning,
-        ("chat-core", "Network", "caution"),
-        ("report-dw", "Compute", "caution"),
+        db.expire_all()
+        cases = {(c.project_id, c.grade, names.get(c.team_id)) for c in db.scalars(select(Case))}
+        found.append(cases)
+        if n == 2:
+            # 공연 행사는 "계획된 증가"로 닫는다. 셋째 날 다시 걸리면 안 된다
+            show = db.scalars(select(Case).where(Case.project_id == "stage-live")).one()
+            show.status = "dismissed"
+            show.dismiss_reason = "planned"
+            show.closed_date = sample.START + timedelta(days=n)
+            show.closed_amount = show.increase_amount
+            db.flush()
+    first = {("pay-batch", "warning", "pay")}
+    second = first | {
+        ("chat-core", "warning", "chat"),
+        ("data-lake", "caution", None),
+        ("stage-live", "caution", "show"),
     }
+    assert found == [first, second, second]
+    assert db.scalar(select(func.count()).select_from(Case)) == len(second)
 
 
 def test_every_increase_is_found(db, folder):
