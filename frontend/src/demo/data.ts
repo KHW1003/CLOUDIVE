@@ -37,19 +37,19 @@ const spot = (
 })
 
 export const SPOTS: Spot[] = [
-  spot('공연', 'stage-live', 'Compute', 3600, [520, 540, 560, 600, 860, 1060, 1800]),
-  spot('공연', 'stage-live', 'Network', 980, 1040),
-  spot('공연', 'stage-web', 'Compute', 1600, 1700),
-  spot('채팅', 'chat-core', 'Network', 920, [135, 140, 150, 165, 185, 215, 260]),
-  spot('채팅', 'chat-core', 'Compute', 2380, 2690),
-  spot('채팅', 'chat-media', 'Storage', 900, 960),
-  spot('결제', 'pay-core', 'Compute', 2900, 2940),
-  spot('결제', 'pay-batch', 'Compute', 1000, 1020),
-  spot('데이터', 'report-dw', 'Compute', 3100, 3220),
-  spot('데이터', 'report-dw', 'Storage', 1800, 1860),
-  spot('인프라', 'infra-base', 'Compute', 3300, 3900),
-  spot('인프라', 'infra-base', 'Network', 1200, 1330),
-  spot('인프라', 'infra-log', 'Storage', 800, 840),
+  spot('공연팀', 'stage-live', 'Compute', 3600, [520, 540, 560, 600, 860, 1060, 1800]),
+  spot('공연팀', 'stage-live', 'Network', 980, 1040),
+  spot('공연팀', 'stage-web', 'Compute', 1600, 1700),
+  spot('채팅팀', 'chat-core', 'Network', 920, [135, 140, 150, 165, 185, 215, 260]),
+  spot('채팅팀', 'chat-core', 'Compute', 2380, 2690),
+  spot('채팅팀', 'chat-media', 'Storage', 900, 960),
+  spot('결제팀', 'pay-core', 'Compute', 2900, 2940),
+  spot('결제팀', 'pay-batch', 'Compute', 1000, 1020),
+  spot('데이터팀', 'report-dw', 'Compute', 3100, 3220),
+  spot('데이터팀', 'report-dw', 'Storage', 1800, 1860),
+  spot('인프라팀', 'infra-base', 'Compute', 3300, 3900),
+  spot('인프라팀', 'infra-base', 'Network', 1200, 1330),
+  spot('인프라팀', 'infra-log', 'Storage', 800, 840),
   spot(null, 'data-lake', 'Storage', 1800, [270, 280, 290, 310, 370, 480, 790]),
 ]
 
@@ -60,11 +60,11 @@ const WEEK = [0.94, 1.02, 1.03, 1.02, 1.03, 1.01, 0.95]
 /** 4월에는 조금 덜 썼다 */
 const APRIL_END = '2026-04-26'
 const APRIL: Record<string, number> = {
-  공연: 0.9,
-  채팅: 0.96,
-  결제: 0.99,
-  데이터: 0.95,
-  인프라: 0.98,
+  공연팀: 0.9,
+  채팅팀: 0.96,
+  결제팀: 0.99,
+  데이터팀: 0.95,
+  인프라팀: 0.98,
 }
 const APRIL_NO_TEAM = 0.93
 

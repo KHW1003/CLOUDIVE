@@ -363,7 +363,7 @@ function Approvals({ story, act }: Props) {
       onApprove={() =>
         act(
           (now) => move(now, 'delivered', 'approver'),
-          '승인했습니다. 공연 팀에 전달했습니다.',
+          '승인했습니다. 공연팀에 전달했습니다.',
         )
       }
       onReject={(reason) =>
@@ -398,12 +398,12 @@ const TEAMS = [...new Set(SPOTS.flatMap(({ team }) => team ?? []))]
 
 const PICKS = [
   {
-    team: '데이터',
+    team: '데이터팀',
     confidence: 0.91,
-    reason: '같은 이름 규칙을 쓰는 프로젝트 3곳이 데이터 팀입니다.',
+    reason: '같은 이름 규칙을 쓰는 프로젝트 3곳이 데이터팀입니다.',
   },
-  { team: '인프라', confidence: 0.06 },
-  { team: '공연', confidence: 0.03 },
+  { team: '인프라팀', confidence: 0.06 },
+  { team: '공연팀', confidence: 0.03 },
 ]
 
 function Tags({ story, act }: Props) {
