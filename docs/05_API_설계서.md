@@ -2,7 +2,7 @@
 
 | 항목 | 내용 |
 |---|---|
-| 문서 버전 | 1.7 |
+| 문서 버전 | 1.8 |
 | 작성일 | 2026-12-23 |
 | 작성 | 해원 |
 | 검토 | 목산, 세환, 채은 |
@@ -436,7 +436,7 @@
 
 | API | 담는 값 |
 |---|---|
-| `GET /api/tags/compliance` | `by_cost` `by_line` `projects`(`project_id`, 빠진 태그 `missing`, `recent_cost`) |
+| `GET /api/tags/compliance` | `by_cost` `by_line` `projects`(`project_id`, 빠진 태그 `missing`(`team` `env`), 최근 28일의 태그 없는 비용 `recent_cost`). 28일에 기록이 없으면 비율은 `null` |
 | `GET /api/cases/{id}/tag-suggestions` | `team` `confidence` `reason`. `reason`은 AI가 아니라 코드가 만든 한 문장이고, 첫째 추천에만 있다 |
 | `GET /api/reports/{month}` | `months`(고를 수 있는 달, 새로운 것부터) `made_on` `daily`(그달의 하루 비용) `teams`(`cost`, 지난달 `previous`) `tag_by_cost` `summary`(`text`, `made_at`) |
 | `POST /api/settings/preview` | `{"current": {"warning": 2, "caution": 3}, "next": {"warning": 1, "caution": 4}}` |
@@ -594,3 +594,4 @@ frontend/src/
 | 1.5 | 2026-12-29 | 목록의 답 모양을 2.1과 같게 고침(4.9). 권한 테스트는 API를 만든 사람이 같은 PR에 넣는 것으로 작업 점검표와 맞춤(9장). 기준 문서의 버전 번호를 뺌 |
 | 1.6 | 2026-12-29 | 비용 조회(4.6)에 `first_date`와 `usual`을 더하고 `compare`의 모양을 적음 |
 | 1.7 | 2026-12-29 | 데이터 관리(`GET /api/data/status`)의 모양을 더함(4.11) |
+| 1.8 | 2026-12-29 | 태그 준수율의 `missing`과 `recent_cost`가 담는 값을 분명히 적음(4.10) |

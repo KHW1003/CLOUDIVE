@@ -138,6 +138,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/tags/compliance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Compliance
+         * @description 기준일까지 최근 28일의 태그 준수율과, 태그 없는 비용이 큰 프로젝트.
+         */
+        get: operations["read_compliance_api_tags_compliance_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -199,6 +219,18 @@ export interface components {
             total: components["schemas"]["PeriodCosts"];
             /** Teams */
             teams: components["schemas"]["PeriodTeam"][];
+        };
+        /**
+         * ComplianceOut
+         * @description 기준일까지 최근 28일. 기록이 없으면 비율은 null 이다.
+         */
+        ComplianceOut: {
+            /** By Cost */
+            by_cost: number | null;
+            /** By Line */
+            by_line: number | null;
+            /** Projects */
+            projects: components["schemas"]["UntaggedProject"][];
         };
         /** DailyOut */
         DailyOut: {
@@ -443,6 +475,15 @@ export interface components {
             team_id: number | null;
             /** Cost */
             cost: number | null;
+        };
+        /** UntaggedProject */
+        UntaggedProject: {
+            /** Project Id */
+            project_id: string;
+            /** Missing */
+            missing: ("team" | "env")[];
+            /** Recent Cost */
+            recent_cost: number;
         };
         /** UserOut */
         UserOut: {
@@ -714,6 +755,44 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StatusOut"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Default Response */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    read_compliance_api_tags_compliance_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ComplianceOut"];
                 };
             };
             /** @description Unprocessable Entity */
