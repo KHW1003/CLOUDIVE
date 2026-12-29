@@ -88,13 +88,13 @@ def test_last_detection(loaded, login, db) -> None:
         "found": None,
         "no_team": None,
     }
-    for n in (1, 2, 3, 4, 5, 6):
+    for n in (1, 2):
         update_cases(db, detect(db, sample.START + timedelta(days=n)))
     db.commit()
-    # 여섯째 날에 태그 없는 곳이 처음 걸린다
+    # 둘째 날에 세 건이 새로 걸리고, 그 가운데 하나는 태그가 없다
     assert client.get("/api/data/status").json()["detection"] == {
-        "base_date": "2026-11-26",
+        "base_date": "2026-11-22",
         "status": "done",
-        "found": 1,
+        "found": 3,
         "no_team": 1,
     }
