@@ -25,6 +25,7 @@ type Props = {
   /** 팀과 환경 태그가 둘 다 있는 비용의 비율과, 줄 수로 센 비율 */
   byCost: number
   byLine: number
+  /** 최근 28일의 태그 없는 비용. 큰 곳부터 */
   missing: { project: string; tag: string; recent: number }[]
   assign?: Assign
 }
@@ -34,7 +35,9 @@ const SURE = 0.8
 
 export function TagsView({ byCost, byLine, missing, assign }: Props) {
   const none = missing.reduce((total, row) => total + row.recent, 0)
-  const table = (
+  const table = missing.length === 0 ? (
+    <p className="note">모든 비용에 태그가 붙어 있습니다.</p>
+  ) : (
     <RankBars
       label="태그가 없는 비용이 큰 곳부터"
       rows={missing.map((row) => ({
@@ -70,7 +73,11 @@ export function TagsView({ byCost, byLine, missing, assign }: Props) {
       <PageHead
         metric="태그가 모두 붙은 비용"
         big={rate(byCost)}
-        title={`최근 7일 비용 가운데 ${cost(none)}에 태그가 없습니다.`}
+        title={
+          missing.length === 0
+            ? '최근 28일 비용에 모두 태그가 있습니다.'
+            : `최근 28일 비용 가운데 ${cost(none)}에 태그가 없습니다.`
+        }
         sub="태그는 비용에 붙이는 이름표입니다. 팀과 환경 이름표가 모두 있어야 붙은 것으로 셉니다."
         figure={tagged}
       />
