@@ -2,12 +2,12 @@
 
 | 항목 | 내용 |
 |---|---|
-| 문서 버전 | 1.6 |
+| 문서 버전 | 1.10 |
 | 작성일 | 2026-12-23 |
 | 작성 | 해원 |
 | 검토 | 목산, 세환, 채은 |
 | 상태 | **확정.** 2026-12-28 해원이 확정. 이후에는 PR로 고치고 변경 이력에 남긴다 |
-| 기준 문서 | [요구사항 명세서](02_요구사항_명세서.md) 1.4, [기능 명세서](03_기능_명세서.md) 1.0, [DB 설계서](04_DB_설계서.md) 1.0 |
+| 기준 문서 | [요구사항 명세서](02_요구사항_명세서.md), [기능 명세서](03_기능_명세서.md), [DB 설계서](04_DB_설계서.md) |
 
 > 이 문서는 **화면과 서버가 무엇을 주고받는지**, 그리고 **팀원끼리 서로 부르는 함수**를 정한다. 여기서 새로 정한 것 가운데 중요한 것은 8장에 모았다. 예시의 이름과 숫자는 모두 지어낸 것이다.
 
@@ -362,10 +362,10 @@
 
 ```json
 {
-  "date": "2026-11-20", "previous_date": "2026-11-19", "week_ago_date": "2026-11-13",
+  "date": "2026-11-20", "previous_date": "2026-11-19", "week_ago_date": "2026-11-13", "first_date": "2026-06-21",
   "total": {"cost": 1466, "previous": 1479, "week_ago": 1209},
   "teams": [
-    {"team": {"id": 2, "name": "결제팀"}, "cost": 383, "previous": 392, "week_ago": 238,
+    {"team": {"id": 2, "name": "결제팀"}, "cost": 383, "previous": 392, "week_ago": 238, "usual": 214,
      "children": [
        {"project_id": "결제", "service": "Compute", "cost": 261, "previous": 270, "week_ago": 121}
      ]}
@@ -377,6 +377,24 @@
 ```
 
 `trend`는 `date`가 아니라 **기준일까지** 28일이고, 위쪽 막대와 팀·날짜 표가 쓴다. 팀별 합계라서 받는 팀에게도 그대로 준다. 위에서는 `children`을 하나만 적었다. 그날 기록이 없으면 비용이 0이 아니라 `null`이다. 태그가 없는 비용은 `team`이 `null`인 줄로 나온다.
+
+`first_date`는 고를 수 있는 첫날이다. `usual`은 기준일의 최근 7일 앞 28일의 하루 평균이고, 팀과 날짜 표에서 진하기를 정한다. 탐지의 "평소"와 같은 기간이다.
+
+`GET /api/costs/compare`는 아래처럼 준다. `cost`는 a 기간, `previous`는 b 기간, `change`는 둘의 차이다. 그 기간에 기록이 하나도 없으면 `null`이다.
+
+```json
+{
+  "a_from": "2026-11-01", "a_to": "2026-11-20", "b_from": "2026-10-01", "b_to": "2026-10-20",
+  "different_length": false,
+  "total": {"cost": 25310, "previous": 23870, "change": 1440},
+  "teams": [
+    {"team": {"id": 2, "name": "결제팀"}, "cost": 6120, "previous": 4790, "change": 1330,
+     "children": [
+       {"project_id": "결제", "service": "Compute", "cost": 4010, "previous": 2760, "change": 1250}
+     ]}
+  ]
+}
+```
 
 ### 4.7 `POST /api/base-date/next`
 
@@ -412,17 +430,37 @@
 | `GET /api/llm-calls` | `id` `called_at` `purpose` `model` `prompt_version` `seconds` `ok` `tokens` `cost` |
 | `GET /api/llm-usage` | `date` `calls` `failed` `tokens` `cost` (날짜마다 한 줄, 최근 14일) |
 
-- 목록은 모두 `{"items": [...], "total": 25}`로 답한다. "지금 누구 차례인지"는 화면이 `status`로 정한다.
+- 목록은 모두 `{"items": [...], "total": 25, "page": 1, "size": 20}`으로 답한다(2.1). "지금 누구 차례인지"는 화면이 `status`로 정한다.
 - 건 목록 위쪽의 차례 그림은 거르기와 상관없이 끝나지 않은 모든 건을 센다. `open_counts`에 상태와 등급별 건수를 함께 준다.
 
 ### 4.10 태그, 보고서, 설정
 
 | API | 담는 값 |
 |---|---|
-| `GET /api/tags/compliance` | `by_cost` `by_line` `projects`(`project_id`, 빠진 태그 `missing`, `recent_cost`) |
+| `GET /api/tags/compliance` | `by_cost` `by_line` `projects`(`project_id`, 빠진 태그 `missing`(`team` `env`), 최근 28일의 태그 없는 비용 `recent_cost`). 28일에 기록이 없으면 비율은 `null` |
 | `GET /api/cases/{id}/tag-suggestions` | `team` `confidence` `reason`. `reason`은 AI가 아니라 코드가 만든 한 문장이고, 첫째 추천에만 있다 |
 | `GET /api/reports/{month}` | `months`(고를 수 있는 달, 새로운 것부터) `made_on` `daily`(그달의 하루 비용) `teams`(`cost`, 지난달 `previous`) `tag_by_cost` `summary`(`text`, `made_at`) |
 | `POST /api/settings/preview` | `{"current": {"warning": 2, "caution": 3}, "next": {"warning": 1, "caution": 4}}` |
+
+### 4.11 `GET /api/data/status`
+
+```json
+{
+  "data_kind": "synthetic", "first_date": "2026-06-21", "last_date": "2026-12-17", "base_date": "2026-11-20",
+  "load": {"raw_rows": 42862, "mart_rows": 5224, "finished_at": "2026-12-29T00:12:00Z", "failed_at": null},
+  "checks": [
+    {"source": "raw", "check_code": "unreadable", "item_count": 3, "action": "excluded"}
+  ],
+  "totals": {"raw": 5000, "mart": 5020, "difference": 20},
+  "detection": {"base_date": "2026-11-20", "status": "done", "found": 3, "no_team": 1}
+}
+```
+
+- `load`와 `checks`는 마지막으로 성공한 적재의 것이다. 그 뒤에 실패한 적재가 있으면 `failed_at`에 시각이 있고, 데이터는 그대로다.
+- `raw_rows`와 `mart_rows`는 넣은 줄 수다. 읽은 줄 수는 여기에 `excluded`의 `item_count`를 더한 것이다.
+- `totals`는 기준일까지의 합계다. `source`가 `both`인 `cost_mismatch`는 맞지 않는 조합의 수다.
+- `found`는 그날 새로 찾은 건, `no_team`은 그 가운데 담당 팀을 모르는 건이다. 미리 계산한 날(`backfill`)이나 탐지가 실패했을 때는 둘 다 `null`이다.
+- 적재 전이면 404(`not_found`)와 "적재한 데이터가 없습니다."를 준다.
 
 ## 5. 팀원끼리 부르는 함수
 
@@ -537,7 +575,7 @@ frontend/src/
 | 테스트 | 확인하는 것 | 담당 |
 |---|---|---|
 | 상태 | 2.4의 표에 있는 이동은 모두 되고, 없는 이동은 모두 거절된다 | 채은 |
-| 권한 | 3장의 모든 API를 네 역할로 불러 표와 같은지 본다 | 채은 |
+| 권한 | 3장의 모든 API를 네 역할로 불러 표와 같은지 본다. 받는 팀은 다른 팀의 것도 불러 본다 | API를 만든 사람. 마지막 확인은 해원 |
 | 새는 값 | 받는 팀의 응답에 다른 팀의 자세한 비용이 없다. 모든 응답에 두 민감 ID가 없다 | 목산, 채은 |
 | 동시에 처리 | 같은 `version`으로 두 번 승인하면 한 번만 된다 | 채은 |
 | 다음 날 | 두 번 눌러도 하루만 넘어간다. 중간에 실패하면 건, 알림, 기준일이 모두 그대로다 | 해원 |
@@ -554,5 +592,9 @@ frontend/src/
 | 1.2 | 2026-12-28 | `approver-edit`와 `agree`를 2단계로 옮김. `author_check` 상태는 그대로 두어 나중에 DB를 고치지 않게 한다 |
 | 1.3 | 2026-12-28 | 미리 계산하는 35일에 시작일을 넣음(5.3, A-2) |
 | 1.4 | 2026-12-28 | 요청서 메뉴의 목록을 `sort=recent`에서 `sort=due`로 바꾸고, 기한이 없는 요청서를 놓는 자리를 정함(3.4, A-1) |
-| 1.5 | 2026-12-28 | `complete`는 `in_progress`에서만 할 수 있게 고침(2.4). "처리 기한"을 "회신 기한"으로 고침 |
-| 1.6 | 2026-12-29 | 홈의 브리핑에 `cause_code` 추가(4.2). 해결 방법을 고르는 데 쓴다. **팀 동의 전** |
+| 1.5 | 2026-12-29 | 목록의 답 모양을 2.1과 같게 고침(4.9). 권한 테스트는 API를 만든 사람이 같은 PR에 넣는 것으로 작업 점검표와 맞춤(9장). 기준 문서의 버전 번호를 뺌 |
+| 1.6 | 2026-12-29 | 비용 조회(4.6)에 `first_date`와 `usual`을 더하고 `compare`의 모양을 적음 |
+| 1.7 | 2026-12-29 | 데이터 관리(`GET /api/data/status`)의 모양을 더함(4.11) |
+| 1.8 | 2026-12-29 | 태그 준수율의 `missing`과 `recent_cost`가 담는 값을 분명히 적음(4.10) |
+| 1.9 | 2026-12-29 | `complete`는 `in_progress`에서만 할 수 있게 고침(2.4). "처리 기한"을 "회신 기한"으로 고침 |
+| 1.10 | 2026-12-29 | 홈의 브리핑에 `cause_code` 추가(4.2). 해결 방법을 고르는 데 쓴다. **팀 동의 전** |

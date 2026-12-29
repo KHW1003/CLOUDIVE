@@ -42,7 +42,7 @@ const OLD: Old[] = [
     id: 'pay-batch/Compute',
     project: 'pay-batch',
     service: 'Compute',
-    team: '결제',
+    team: '결제팀',
     kind: 'increase',
     grade: 'caution',
     recent: 1020,
@@ -60,7 +60,7 @@ const OLD: Old[] = [
     id: 'infra-log/Storage',
     project: 'infra-log',
     service: 'Storage',
-    team: '인프라',
+    team: '인프라팀',
     kind: 'idle',
     grade: 'caution',
     recent: 230,
@@ -77,7 +77,7 @@ const OLD: Old[] = [
     id: 'report-dw/Compute',
     project: 'report-dw',
     service: 'Compute',
-    team: '데이터',
+    team: '데이터팀',
     kind: 'increase',
     grade: 'caution',
     recent: 3220,
@@ -94,7 +94,7 @@ const OLD: Old[] = [
     id: 'stage-web/Compute',
     project: 'stage-web',
     service: 'Compute',
-    team: '공연',
+    team: '공연팀',
     kind: 'increase',
     grade: 'warning',
     recent: 1700,
@@ -206,7 +206,7 @@ function noticesOf({ role, status, asked, assigned, history }: Story): Sent[] {
       reached('done_reply') && {
         id: 'reply',
         kind: 'reply',
-        text: '공연 팀이 회신했습니다.',
+        text: '공연팀이 회신했습니다.',
         about,
         date: FOUND_DAY,
         to: 'request',
@@ -223,7 +223,7 @@ function noticesOf({ role, status, asked, assigned, history }: Story): Sent[] {
         id: 'warning',
         kind: 'warning',
         text: '비용이 65.0% 늘었습니다.',
-        about: `${about}, 공연 팀`,
+        about: `${about}, 공연팀`,
         date: FOUND_DAY,
         to: 'case',
       },
@@ -247,14 +247,14 @@ function noticesOf({ role, status, asked, assigned, history }: Story): Sent[] {
         id: 'overdue',
         kind: 'overdue',
         text: '회신 기한이 지났습니다.',
-        about: 'pay-batch Compute, 결제 팀',
+        about: 'pay-batch Compute, 결제팀',
         date: '2026-06-02',
         to: 'requests',
       },
       {
         id: 'old-reply',
         kind: 'reply',
-        text: '데이터 팀이 회신했습니다.',
+        text: '데이터팀이 회신했습니다.',
         about: 'report-dw Compute',
         date: '2026-05-19',
         to: 'requests',
@@ -437,13 +437,13 @@ export const Login = ({ act }: { act: Act }) => (
 
 export function TeamHome({ story, act }: Props) {
   const { day, status } = story
-  const spots = SPOTS.filter((at) => at.team === '공연')
+  const spots = SPOTS.filter((at) => at.team === '공연팀')
   const count = (...steps: CaseStatus[]) => (steps.includes(status) ? 1 : 0)
   const inbox = () => act((now) => open(now, 'inbox'))
   const grades = new Map(detect(day).map((finding) => [idOf(finding), finding.grade]))
   return (
     <TeamHomeView
-      team="공연 팀"
+      team="공연팀"
       baseDate={day}
       week={measure(spots, day)}
       days={daily(spots, addDays(day, -27), day)}
