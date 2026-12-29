@@ -1,5 +1,6 @@
 /** S-11 데이터 관리의 모양: 기준일 넘기기와 데이터 점검 */
-import { useState, type ReactNode } from 'react'
+import { useRef, useState, type ReactNode, type Ref } from 'react'
+import { CityJump } from '@/components/CityJump'
 import { Button } from '@/components/Button'
 import { DataTable } from '@/components/DataTable'
 import { ConfirmDialog } from '@/components/Dialog'
@@ -40,6 +41,12 @@ type Props = {
 export function DataView(props: Props) {
   const { found, noTeam, raised = 0, failed, files, facts, city, onNextDay, onTags, onReset } = props
   const [resetting, setResetting] = useState(false)
+  const checkHeading = useRef<HTMLHeadingElement>(null)
+  const pending = files.map(({ checks }) =>
+    checks.reduce((sum, check) => sum + (check.kind === 'look' ? check.count : 0), 0),
+  )
+  const pendingCount = pending.reduce((sum, count) => sum + count, 0)
+  const firstPending = pending.findIndex((count) => count > 0)
   return (
     <>
       {city(
@@ -66,6 +73,12 @@ export function DataView(props: Props) {
                   : '새로 찾은 건이 없습니다.'}
             </h1>
           )}
+          {pendingCount > 0 && (
+            <CityJump target={checkHeading}>
+              데이터 점검 · 확인 필요 {cost(pendingCount)}건
+              <span className="sr-only"> 점검표로 이동</span>
+            </CityJump>
+          )}
           <div className="acts">
             {onNextDay ? (
               <Button primary onClick={onNextDay}>
@@ -84,8 +97,12 @@ export function DataView(props: Props) {
           </div>
         </>,
       )}
-      {files.map((file) => (
-        <CheckTable key={file.title} {...file} />
+      {files.map((file, index) => (
+        <CheckTable
+          key={file.title}
+          {...file}
+          headingRef={index === firstPending ? checkHeading : undefined}
+        />
       ))}
       {facts && (
         <section>
@@ -118,7 +135,11 @@ export function DataView(props: Props) {
   )
 }
 
-function CheckTable({ title, checks }: CheckedFile) {
+function CheckTable({
+  title,
+  checks,
+  headingRef,
+}: CheckedFile & { headingRef?: Ref<HTMLHeadingElement> }) {
   const most = Math.max(0, ...checks.map((check) => check.count))
   const total = checks.find((check) => check.name.includes('전체'))
     ?? checks.find((check) => check.kind === 'ok' && check.count === most)
@@ -141,7 +162,7 @@ function CheckTable({ title, checks }: CheckedFile) {
     check.kind === 'look' ? <b>{check.result}</b> : check.result
   return (
     <section>
-      <h2>
+      <h2 ref={headingRef} className="city-jump-target" tabIndex={headingRef ? -1 : undefined}>
         {title} <span className="check-total">전체 {cost(count)}줄</span>
       </h2>
       <div className="check-table">

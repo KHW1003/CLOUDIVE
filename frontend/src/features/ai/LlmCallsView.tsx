@@ -135,6 +135,24 @@ export function LlmCallsView({ query, onChange, baseDate, total, days, uses, row
       </section>
       {opened && (
         <Dialog title={`${opened.use}, ${dateTime(opened.at)}`} onClose={() => setOpened(null)}>
+          <dl className="call-details">
+            <div>
+              <dt>결과</dt>
+              <dd>{opened.ok ? '성공' : <b>실패</b>}</dd>
+            </div>
+            <div>
+              <dt>걸린 시간</dt>
+              <dd>{opened.seconds.toFixed(1)}초</dd>
+            </div>
+            <div>
+              <dt>토큰</dt>
+              <dd>{cost(opened.tokens)}</dd>
+            </div>
+            <div>
+              <dt>비용</dt>
+              <dd>{cost(opened.cost)}</dd>
+            </div>
+          </dl>
           <h3>보낸 글</h3>
           <pre>{opened.sent}</pre>
           <h3>{opened.ok ? '받은 글' : '실패한 이유'}</h3>

@@ -246,10 +246,11 @@ function investigate(cause: string): Investigation {
         source: '리소스 수 변화',
         table: {
           columns: ['날짜', '서버 수'],
-          rows: [-3, -2, -1, 0].map((n) => [
+          rows: [-7, -3, -2, -1, 0].map((n) => [
             monthDay(addDays(FOUND_DAY, n)),
             n < -2 ? '24대' : '41대',
           ]),
+          compared: [0, 4],
         },
       },
       {
@@ -384,12 +385,10 @@ function Inbox({ story, act }: Props) {
       status={story.status}
       people={NAMES}
       history={story.history}
+      sent={['done_reply', 'unable_reply'].includes(story.status) ? story.answer : undefined}
       onStart={() => act((now) => move(now, 'in_progress', 'receiver'))}
       onDone={(answer) =>
-        act(
-          (now) => ({ ...move(now, 'done_reply', 'receiver', answer), answer }),
-          '작성자에게 회신했습니다.',
-        )
+        act((now) => ({ ...move(now, 'done_reply', 'receiver', answer), answer }))
       }
       onUnable={(answer) =>
         act((now) => ({ ...move(now, 'unable_reply', 'receiver', answer), answer }))

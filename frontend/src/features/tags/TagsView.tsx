@@ -285,6 +285,9 @@ function AssignTeam({
             onAssign(chosen)
           }}
         >
+          <p style={{ overflowWrap: 'anywhere' }}>
+            <b>{project} {finding.service}</b>
+          </p>
           <p>작성자에게 바로 알립니다. 원래 데이터의 태그는 바꾸지 않습니다.</p>
         </ConfirmDialog>
       )}

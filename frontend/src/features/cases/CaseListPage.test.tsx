@@ -249,3 +249,18 @@ it('볼 수 없는 역할이면 알려 준다', async () => {
   open()
   await screen.findByText('이 화면을 볼 권한이 없습니다.')
 })
+
+it('내 차례만 볼 수 있고, 한 쪽에 다 들어오지 않으면 그 버튼을 보여 주지 않는다', async () => {
+  server.items = [row('pay-api'), row('new-web', { id: 13, status: 'team_wait' })]
+  open()
+  const names = async () => (await table()).getAllByRole('button').map((button) => button.textContent)
+  expect(await names()).toEqual(['pay-api Compute', 'new-web Compute'])
+  fireEvent.click(screen.getByRole('button', { name: '내 차례만' }))
+  expect(await names()).toEqual(['pay-api Compute'])
+
+  server.total = 45
+  fireEvent.click(screen.getByRole('button', { name: '전체' }))
+  await screen.findByText('3쪽 가운데 1쪽')
+  expect(screen.queryByRole('button', { name: '내 차례만' })).toBeNull()
+  expect(await names()).toHaveLength(2)
+})

@@ -138,15 +138,15 @@ it('처리를 시작해야 한 일을 적어 회신할 수 있다', async () => 
   server.after = { status: 'in_progress', version: 6, allowed_actions: ['complete', 'unable'] }
   await open('/inbox?id=31')
   await screen.findByText(/5일 남음/)
-  expect(screen.queryByRole('button', { name: '회신 보내기' })).toBeNull()
+  expect(screen.queryByRole('button', { name: '처리 완료 회신 보내기' })).toBeNull()
   // 사람이 쓴 글에는 AI 표시를 붙이지 않는다
   expect(screen.queryByText(/AI/)).toBeNull()
   press('처리 시작하기')
-  await screen.findByRole('button', { name: '회신 보내기' })
+  await screen.findByRole('button', { name: '처리 완료 회신 보내기' })
 
   server.after = { status: 'done_reply', reply_note: '밤에는 끄도록 했습니다.', version: 7, allowed_actions: [] }
   write('밤에는 끄도록 했습니다.')
-  press('회신 보내기')
+  press('처리 완료 회신 보내기')
   press('회신합니다')
   await screen.findByText('회신을 보냈습니다.')
   expect(server.sent.at(-1)).toEqual({
@@ -162,4 +162,21 @@ it('취소된 요청서는 이유를 보여 준다', async () => {
   await open('/inbox?id=31')
   screen.getByText('요청서가 취소되었습니다.')
   screen.getByText('잘못 보냈습니다.')
+})
+
+it('시작하기 전에도 이유를 적어 처리 불가로 회신할 수 있다', async () => {
+  server.request = { ...BASE, ...DELIVERED, allowed_actions: ['start', 'unable'] }
+  server.after = { status: 'unable_reply', reply_note: '다른 팀 서버입니다.', version: 6, allowed_actions: [] }
+  await open('/inbox?id=31')
+  press('처리 불가로 회신')
+  press('처리 불가 사유 보내기')
+  expect(server.sent).toEqual([])
+  write('다른 팀 서버입니다.')
+  press('처리 불가 사유 보내기')
+  press('회신합니다')
+  await screen.findByText('처리 불가로 회신했습니다.')
+  expect(server.sent).toEqual([
+    { path: '/api/requests/31/unable', body: { version: 5, reason: '다른 팀 서버입니다.' } },
+  ])
+  screen.getByLabelText('보낸 회신')
 })

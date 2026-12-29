@@ -75,6 +75,10 @@ export function CaseListView({
   page,
 }: Props) {
   const [filtersOpen, setFiltersOpen] = useState(false)
+  const [mineOnly, setMineOnly] = useState(false)
+  // 여러 쪽이면 다른 쪽에 있는 내 건이 빠지므로 거르지 않는다
+  const mine = mineOnly && !page
+  const shown = mine ? rows.filter((row) => row.turn?.mine) : rows
   const filtersId = useId()
   const heading = useRef<HTMLHeadingElement>(null)
   // 쪽을 넘기면 목록의 처음으로 돌아간다
@@ -83,9 +87,14 @@ export function CaseListView({
     heading.current?.focus()
   }
   const set = (part: Partial<CaseQuery>) => onChange({ ...query, ...part })
-  const filterCount = [query.look, query.status, query.team, query.text, query.foundOn].filter(
-    Boolean,
-  ).length
+  const filterCount = [
+    query.look,
+    query.status,
+    query.team,
+    query.text,
+    query.foundOn,
+    mine,
+  ].filter(Boolean).length
   const filtered = filterCount > 0
   const stateLabel = { open: '끝나지 않은 건', closed: '끝난 건', all: '전체' }[query.state]
   return (
@@ -176,6 +185,16 @@ export function CaseListView({
               {monthDay(query.foundOn)}에 찾은 건만 보는 중, 모두 보기
             </button>
           )}
+          {!page && (
+            <button
+              type="button"
+              className="small-button case-mine"
+              aria-pressed={mineOnly}
+              onClick={() => setMineOnly((value) => !value)}
+            >
+              내 차례만
+            </button>
+          )}
           {onDownload && query.state === 'closed' && (
             <button type="button" className="small-button last" onClick={onDownload}>
               표 파일로 받기
@@ -184,9 +203,9 @@ export function CaseListView({
         </div>
         {loading ? (
           <Loading />
-        ) : rows.length === 0 ? (
+        ) : shown.length === 0 ? (
           <div className="none">
-            <p>
+            <p role="status">
               {filtered
                 ? '조건에 맞는 건이 없습니다.'
                 : {
@@ -199,7 +218,10 @@ export function CaseListView({
               <button
                 type="button"
                 className="small-button"
-                onClick={() => onChange({ ...ALL_OPEN, state: query.state })}
+                onClick={() => {
+                  setMineOnly(false)
+                  onChange({ ...ALL_OPEN, state: query.state })
+                }}
               >
                 조건 지우기
               </button>
@@ -208,7 +230,7 @@ export function CaseListView({
         ) : (
           <DataTable
             caption="건 목록"
-            rows={rows}
+            rows={shown}
             rowKey={(row) => row.id}
             columns={[
               {

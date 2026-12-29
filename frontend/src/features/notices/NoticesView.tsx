@@ -28,6 +28,24 @@ export type Notice = {
   onOpen: () => void
 }
 
+function noticeText({ kind, text }: Notice) {
+  const pattern =
+    kind === 'warning' || kind === 'caution'
+      ? /\d+(?:,\d{3})*(?:\.\d+)?%/
+      : kind === 'overdue'
+        ? /회신 기한이 지났습니다\.?/
+        : null
+  const match = pattern?.exec(text)
+  if (!match) return text
+  return (
+    <>
+      {text.slice(0, match.index)}
+      <strong>{match[0]}</strong>
+      {text.slice(match.index + match[0].length)}
+    </>
+  )
+}
+
 function List({ title, items }: { title: string; items: Notice[] }) {
   if (items.length === 0) return null
   return (
@@ -42,7 +60,7 @@ function List({ title, items }: { title: string; items: Notice[] }) {
               </span>
               <span>
                 <b>{item.about}</b>
-                <small>{item.text}</small>
+                <small>{noticeText(item)}</small>
               </span>
               <time dateTime={item.date}>{monthDay(item.date)}</time>
               <Icon name="right" />

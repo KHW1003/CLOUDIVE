@@ -110,9 +110,9 @@ export function ReportView(props: Props) {
             </Figure>
           )}
         </div>
-        <Costs title="팀별 비용" name="팀" rows={rows} {...{ now, against, before, hasBefore }} />
+        <Costs title="팀별 비용" name="팀" rows={rows} {...{ now, against, hasBefore }} />
         {services && (
-          <Costs title="서비스별 비용" name="서비스" rows={services} {...{ now, against, before, hasBefore }} />
+          <Costs title="서비스별 비용" name="서비스" rows={services} {...{ now, against, hasBefore }} />
         )}
       </article>
       <Decide text="인쇄하면 A4 한 장에 맞춰 나옵니다.">
@@ -131,11 +131,10 @@ type CostsProps = {
   rows: ReportRow[]
   now: string
   against: string
-  before: number
   hasBefore: boolean
 }
 
-function Costs({ title, name, rows, now, against, before, hasBefore }: CostsProps) {
+function Costs({ title, name, rows, now, against, hasBefore }: CostsProps) {
   return (
     <section>
       <h2>{title}</h2>
@@ -143,12 +142,7 @@ function Costs({ title, name, rows, now, against, before, hasBefore }: CostsProp
         <CompareTable
           labels={{
             name,
-            compare: (
-              <>
-                <span className="report-month-context">지난달(</span>
-                {before}월<span className="report-month-context">)</span>
-              </>
-            ),
+            barHeading: `${now} 비용 · 세로선은 ${against} 비용`,
             values: [now, against],
             change: '지난달 대비',
           }}

@@ -195,7 +195,10 @@ function CommonSettings({ saved, changes, spots, counts, onEdit, onSave, persona
           </section>
         </div>
         <div className="stay">
-          <Figure title="이 기준이면 무엇을 알리나" note="점은 오늘 비용이 늘어난 곳입니다.">
+          <Figure
+            title={wrong ? '입력 오류로 새 기준을 반영하지 못했습니다' : '이 기준이면 무엇을 알리나'}
+            note="점은 오늘 비용이 늘어난 곳입니다."
+          >
             <RuleChart
               rules={rules}
               axisNames={{ rate: '증가율', share: '전체 증가액 중 비중' }}

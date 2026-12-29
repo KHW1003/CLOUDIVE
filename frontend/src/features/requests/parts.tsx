@@ -1,10 +1,28 @@
 /** 요청서, 승인함, 받은 요청서가 함께 쓰는 조각 */
-import type { ReactNode } from 'react'
+import { useSyncExternalStore, type ReactNode } from 'react'
 import { TwoBars } from '@/components/charts/TwoBars'
 import type { CaseStatus, Grade } from '@/lib/codes'
 import { teamName, type Measure, type Place } from '@/lib/cost'
 import { addDays, daysBetween, dueText } from '@/lib/date'
 import { cost, costChange, dateTime, monthDay, monthDayWeek } from '@/lib/format'
+
+const desktop =
+  typeof window === 'undefined'
+    ? undefined
+    : window.matchMedia?.('screen and (min-width: 701px)')
+
+function subscribe(notify: () => void) {
+  desktop?.addEventListener?.('change', notify)
+  return () => desktop?.removeEventListener?.('change', notify)
+}
+
+export function useRequestDesktop() {
+  return useSyncExternalStore(
+    subscribe,
+    () => desktop?.matches ?? true,
+    () => false,
+  )
+}
 
 /** 조치 요청서. 숫자는 요청서를 만든 기준일의 값으로 고정된다 */
 export type ActionRequest = Place &
@@ -82,6 +100,32 @@ function Stamps({ status, people }: { status: CaseStatus; people: People }) {
   )
 }
 
+export function RequestCosts({ request }: { request: ActionRequest }) {
+  return (
+    <TwoBars
+      label={`${request.project} ${request.service} 비용`}
+      before={{ name: '지난 4주 평균', value: request.average }}
+      now={{ name: '최근 7일', value: request.recent }}
+      grade={request.grade}
+    />
+  )
+}
+
+export function RequestEvidence({ request }: { request: ActionRequest }) {
+  const { evidence } = request
+  if (!evidence?.length) return null
+
+  return (
+    <ul className="letter-evidence" aria-label="추정 근거">
+      {evidence.slice(0, 2).map(({ value, sentence }, index) => (
+        <li key={index}>
+          <b>{value}</b> {sentence}
+        </li>
+      ))}
+    </ul>
+  )
+}
+
 type LetterProps = {
   request: ActionRequest
   status: CaseStatus
@@ -89,6 +133,8 @@ type LetterProps = {
   taskField?: ReactNode
   causeField?: ReactNode
   actualField?: ReactNode
+  comparisonAside?: boolean
+  dueInFacts?: boolean
   compact?: boolean
   remainingDays?: number
   /** 넘기면 remainingDays 대신 이 날부터 세어 지난 것까지 알려 준다 */
@@ -104,12 +150,14 @@ export function Letter({
   taskField,
   causeField,
   actualField,
+  comparisonAside = false,
+  dueInFacts = false,
   compact = false,
   remainingDays,
   today,
   children,
 }: LetterProps) {
-  const { project, service, team, recent, average, grade, evidence, dueDate, byAi = true } = request
+  const { project, service, team, recent, average, grade, dueDate, byAi = true } = request
   const increase = recent - average
   const rate = average > 0 ? ((increase / average) * 100).toFixed(1) : undefined
   const direction = increase > 0 ? '▲' : increase < 0 ? '▼' : ''
@@ -133,26 +181,41 @@ export function Letter({
     </p>
   )
 
-  const details = (
-    <>
-      <dl className="letter-facts">
-        <div>
-          <dt>받는 팀</dt>
-          <dd>{teamName(team)}</dd>
-        </div>
-        <div>
-          <dt>기간</dt>
+  const facts = (
+    <dl className="letter-facts">
+      <div>
+        <dt>받는 팀</dt>
+        <dd>{teamName(team)}</dd>
+      </div>
+      <div>
+        <dt>기간</dt>
+        <dd>
+          {monthDay(request.from)}부터 {monthDay(request.to)}까지
+        </dd>
+      </div>
+      {dueInFacts && (
+        <div className="approval-due">
+          <dt>회신 기한</dt>
           <dd>
-            {monthDay(request.from)}부터 {monthDay(request.to)}까지
+            {dueDate === null ? (
+              `전달한 날부터 ${request.dueDays}일`
+            ) : (
+              <time dateTime={dueDate}>{monthDayWeek(dueDate)}</time>
+            )}
           </dd>
         </div>
-      </dl>
-      <TwoBars
-        label={`${project} ${service} 비용`}
-        before={{ name: '지난 4주 평균', value: average }}
-        now={{ name: '최근 7일', value: recent }}
-        grade={grade}
-      />
+      )}
+    </dl>
+  )
+
+  const details = (
+    <>
+      {!comparisonAside && (
+        <>
+          {facts}
+          <RequestCosts request={request} />
+        </>
+      )}
       {causeField ? (
         <label>
           추정 원인과 근거 {byAi && <span>AI 추정</span>}
@@ -164,15 +227,7 @@ export function Letter({
           <p>{request.cause}</p>
         </>
       )}
-      {evidence && evidence.length > 0 && (
-        <ul className="letter-evidence" aria-label="추정 근거">
-          {evidence.slice(0, 2).map(({ value, sentence }, index) => (
-            <li key={index}>
-              <b>{value}</b> {sentence}
-            </li>
-          ))}
-        </ul>
-      )}
+      {!comparisonAside && <RequestEvidence request={request} />}
       {actualField ??
         (request.actual && (
           <>
@@ -211,6 +266,7 @@ export function Letter({
         </strong>
         {rate !== undefined && <b>{rate}%</b>}
       </div>
+      {comparisonAside && facts}
       {taskField ?? (
         <>
           <h3>요청할 일</h3>
@@ -226,7 +282,7 @@ export function Letter({
       ) : (
         <>
           {details}
-          {due}
+          {!dueInFacts && due}
         </>
       )}
     </article>
