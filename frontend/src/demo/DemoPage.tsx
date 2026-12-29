@@ -22,6 +22,9 @@ import { DemoView, type Act } from './DemoView'
 import { unreadOf } from './lists'
 import { begin, goScene, open, PEOPLE, SCENES, VIEW_AT, type View } from './story'
 
+/** 앞의 장면은 줄에 이어서 놓고, 나머지 화면은 고르는 칸에 모은다 */
+const STORY = 10
+
 const sceneInUrl = () => {
   const scene = Number(location.hash.slice(1)) - 1
   return SCENES[scene] ? scene : 0
@@ -110,7 +113,7 @@ export function DemoPage() {
     <>
       <nav className="journey" aria-label="저니 장면">
         <ol ref={scenes}>
-          {SCENES.map((item, i) => (
+          {SCENES.slice(0, STORY).map((item, i) => (
             <li key={item.name}>
               <button
                 type="button"
@@ -123,6 +126,20 @@ export function DemoPage() {
             </li>
           ))}
         </ol>
+        <select
+          aria-label="다른 화면"
+          value={scene < STORY ? '' : scene}
+          onChange={(event) => jump(Number(event.target.value))}
+        >
+          <option value="" disabled>
+            다른 화면 {SCENES.length - STORY}개
+          </option>
+          {SCENES.slice(STORY).map((item, i) => (
+            <option key={item.name} value={i + STORY}>
+              {i + STORY + 1} {item.name}
+            </option>
+          ))}
+        </select>
         <button
           type="button"
           id="nextScene"

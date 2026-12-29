@@ -53,13 +53,23 @@ export function ApprovalsView({ request, status, people, history, ...on }: Props
   }
   const waiting = status === 'approval_wait'
   const reject = () => {
-    if (reason.trim()) return on.onReject(reason.trim())
+    if (reason.trim()) {
+      on.onReject(reason.trim())
+      setAsking(null)
+      setReason('')
+      setMissed(0)
+      return
+    }
     setMissed(missed + 1)
     showToast('반려하는 이유를 적어 주십시오.')
   }
   const sendEdit = () => {
-    if (!task.trim() || task.trim() === request.task) return showToast('바뀐 문장이 없습니다.')
-    on.onEdit?.(task.trim())
+    const edited = task.trim()
+    if (!edited) return showToast('요청할 일을 적어 주십시오.')
+    if (edited === request.task.trim()) {
+      return showToast('고친 곳이 없습니다. 문장을 고친 뒤 보내 주십시오.')
+    }
+    on.onEdit?.(edited)
   }
 
   return (

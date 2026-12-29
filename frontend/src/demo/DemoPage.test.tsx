@@ -3,12 +3,18 @@ import { createMemoryRouter } from 'react-router'
 import { RouterProvider } from 'react-router/dom'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { DemoPage } from './DemoPage'
+import { SCENES } from './story'
 
 // 도시는 브라우저에서만 그릴 수 있다
 vi.mock('@/features/city/engine', () => ({ createCity: () => null }))
 
 // 아래쪽 메뉴는 휴대폰에서만 보이지만 여기서는 함께 잡힌다. 위쪽 메뉴를 누른다
 const press = (name: string) => fireEvent.click(screen.getAllByRole('button', { name })[0]!)
+/** 앞의 열 장면은 버튼으로, 나머지는 고르는 칸으로 연다 */
+const openScene = (n: number) => {
+  if (n <= 10) press(`${n}${SCENES[n - 1]!.name}`)
+  else fireEvent.change(screen.getByLabelText('다른 화면'), { target: { value: n - 1 } })
+}
 const title = () => screen.getByRole('heading', { level: 1 }).textContent
 
 beforeEach(() => {
@@ -42,7 +48,9 @@ it('하루를 넘긴 뒤 원인 확인부터 종료까지 이어진다', () => {
 
   press('오하람 공연팀')
   expect(title()).toMatch(/^평소보다 .* 많습니다\.$/)
-  press('1새 요청서')
+  press('새 요청서 1건')
+  // 시작하기 전에는 완료로 회신할 수 없다
+  expect(screen.queryByRole('button', { name: '회신 보내기' })).toBeNull()
   press('처리 시작하기')
   fireEvent.change(screen.getByRole('textbox'), { target: { value: '밤에는 끄도록 했습니다.' } })
   press('회신 보내기')
@@ -57,6 +65,28 @@ it('하루를 넘긴 뒤 원인 확인부터 종료까지 이어진다', () => {
   expect(title()).toBe('이 건을 마쳤습니다.')
 })
 
+it('확인할 비용마다 유형에 맞는 해결 방법을 펼쳐 본다', () => {
+  press('2보고 받기')
+  const fixes = [...document.querySelectorAll<HTMLDetailsElement>('details.fix')]
+  expect(fixes.map((fix) => fix.open)).toEqual([false, false, false])
+  expect(fixes.map((fix) => fix.querySelector('b')?.textContent)).toEqual([
+    '새 리소스 추가',
+    '담당 팀 모름',
+    '사용량 증가',
+  ])
+})
+
+it('처리를 시작하면 쓰던 불가 이유를 비운다', () => {
+  press('6처리와 회신')
+  const unable = screen.getByRole('button', { name: '처리 불가로 회신' })
+  expect(unable.getAttribute('aria-expanded')).toBe('false')
+  fireEvent.click(unable)
+  expect(unable.getAttribute('aria-expanded')).toBe('true')
+  fireEvent.change(screen.getByRole('textbox'), { target: { value: '다른 팀이 관리하는 서버입니다.' } })
+  press('처리 시작하기')
+  expect(screen.getByRole<HTMLTextAreaElement>('textbox').value).toBe('')
+})
+
 it('반려하려면 이유를 적어야 한다', () => {
   press('5승인')
   press('반려하기')
@@ -69,14 +99,14 @@ it('반려하려면 이유를 적어야 한다', () => {
 })
 
 it('통화 기호를 어디에도 쓰지 않는다', () => {
-  for (const scene of screen.getAllByRole('listitem').slice(0, 17)) {
-    fireEvent.click(scene.firstElementChild!)
+  for (const n of SCENES.keys()) {
+    openScene(n + 1)
     expect(document.body.textContent).not.toMatch(/[$₩]|달러|원화/)
   }
 })
 
 it('건 목록을 조건으로 거르고 비운다', () => {
-  press('13건 목록')
+  openScene(13)
   expect(title()).toBe('이 가운데 2건이 경고입니다.')
   expect(screen.getAllByRole('row')).toHaveLength(6)
   fireEvent.change(screen.getByLabelText('프로젝트 이름 찾기'), { target: { value: '없는 이름' } })
@@ -86,7 +116,7 @@ it('건 목록을 조건으로 거르고 비운다', () => {
 })
 
 it('범위를 벗어난 설정은 저장하지 못하고 이유를 보여 준다', () => {
-  press('15설정')
+  openScene(15)
   const rate = screen.getByLabelText('경고 증가율')
   fireEvent.change(rate, { target: { value: '20' } })
   screen.getByText(/주의보다 크고 500%를 넘지 않아야 합니다/)
@@ -97,7 +127,7 @@ it('범위를 벗어난 설정은 저장하지 못하고 이유를 보여 준다
 })
 
 it('알림을 누르면 읽은 것이 되고 그 화면으로 간다', () => {
-  press('12알림')
+  openScene(12)
   expect(title()).toBe('읽지 않은 알림이 4건 있습니다.')
   fireEvent.click(screen.getByText('회신 기한이 지났습니다.'))
   screen.getByRole('table', { name: '요청서 목록' })

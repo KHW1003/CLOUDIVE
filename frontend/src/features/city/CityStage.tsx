@@ -57,6 +57,14 @@ export function CityStage({ days, picked, onPick, detail, children }: Props) {
   const [back, setBack] = useState(0)
   const [playing, setPlaying] = useState(false)
   const [table, setTable] = useState(false)
+  const viewButton = useRef<HTMLButtonElement>(null)
+  const focusAfterChange = useRef(false)
+
+  useLayoutEffect(() => {
+    if (!focusAfterChange.current) return
+    focusAfterChange.current = false
+    viewButton.current?.focus()
+  }, [table])
   const [pointed, setPointed] = useState<string | null>()
   const ruler = useRef<HTMLDivElement>(null)
   const index = Math.max(0, last - back)
@@ -107,7 +115,15 @@ export function CityStage({ days, picked, onPick, detail, children }: Props) {
   }
 
   const change = (
-    <button type="button" className="small-button" onClick={() => setTable(!table)}>
+    <button
+      ref={viewButton}
+      type="button"
+      className="small-button"
+      onClick={() => {
+        focusAfterChange.current = true
+        setTable(!table)
+      }}
+    >
       <Icon name={table ? 'cube' : 'table'} />
       {table ? '도시로 보기' : '표로 보기'}
     </button>
@@ -219,16 +235,15 @@ export function CityStage({ days, picked, onPick, detail, children }: Props) {
           </div>
         </div>
       </div>
-      {!table && (
-        <div className="city-share" data-over-city>
-          <h3>팀별 최근 7일 비용</h3>
-          <Donut
-            label="팀별 최근 7일 비용"
-            slices={slices}
-            onPoint={(id) => setPointed(id === undefined ? undefined : id === NO_TEAM ? null : id)}
-          />
-        </div>
-      )}
+      <div className="city-share">
+        <h3>팀별 최근 7일 비용</h3>
+        <Donut
+          label="팀별 최근 7일 비용"
+          splitLegend
+          slices={slices}
+          onPoint={(id) => setPointed(id === undefined ? undefined : id === NO_TEAM ? null : id)}
+        />
+      </div>
     </section>
   )
 }

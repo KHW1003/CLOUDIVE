@@ -14,8 +14,7 @@ function Bar({ now, before, max }: { now: number; before: number; max: number })
 }
 
 type Props = {
-  /** 첫 칸 이름, 견주는 말, 그리고 values 와 순서가 같은 숫자 칸 이름 */
-  labels: { name: string; compare: string; values: string[] }
+  labels: { name: string; compare: React.ReactNode; values: string[]; change: string }
   /** values 의 첫째는 지금, 둘째는 견주는 때다. 셋째부터는 참고로 보여 준다 */
   rows: { name: string; values: number[] }[]
   /** 크게 늘어난 차이를 굵게 표시한다 */
@@ -27,19 +26,31 @@ export function CompareTable({ labels, rows, highlight }: Props) {
   const max = rows.reduce((largest, { values }) => Math.max(largest, values[0]!, values[1]!), 0) || 1
   const gap = (values: number[]) => values[0]! - values[1]!
   const emphasized = (values: number[]) => highlight && gap(values) > 0 && gap(values) >= values[1]! * HOT
+  const columns: (number | 'change')[] = [...labels.values.keys()]
+  columns.splice(2, 0, 'change')
+
+  const cells = (values: number[], bold = false) => columns.map((column) => {
+    const value = column === 'change' ? costChange(gap(values)) : cost(values[column]!)
+    return (
+      <td key={column} className="n">
+        {column === 'change' && bold ? <strong>{value}</strong> : value}
+      </td>
+    )
+  })
   return (
     <>
       <table className="rows compare">
         <thead>
           <tr>
             <th>{labels.name}</th>
-            <th className="wide">{labels.compare} 기준</th>
-            {labels.values.map((label) => (
-              <th key={label} className="n">
-                {label}
+            <th className="wide">
+              <span>{labels.compare} 기준</span>
+            </th>
+            {columns.map((column) => (
+              <th key={column} className="n">
+                {column === 'change' ? labels.change : labels.values[column]}
               </th>
             ))}
-            <th className="n">차이</th>
           </tr>
         </thead>
         <tbody>
@@ -51,14 +62,7 @@ export function CompareTable({ labels, rows, highlight }: Props) {
               <td className="wide">
                 <Bar now={values[0]!} before={values[1]!} max={max} />
               </td>
-              {values.map((value, i) => (
-                <td key={labels.values[i]} className="n">
-                  {cost(value)}
-                </td>
-              ))}
-              <td className="n">
-                {emphasized(values) ? <strong>{costChange(gap(values))}</strong> : costChange(gap(values))}
-              </td>
+              {cells(values, emphasized(values))}
             </tr>
           ))}
         </tbody>
@@ -66,12 +70,7 @@ export function CompareTable({ labels, rows, highlight }: Props) {
           <tr>
             <td>합계</td>
             <td className="wide" />
-            {total.map((value, i) => (
-              <td key={labels.values[i]} className="n">
-                {cost(value)}
-              </td>
-            ))}
-            <td className="n">{costChange(gap(total))}</td>
+            {cells(total)}
           </tr>
         </tfoot>
       </table>

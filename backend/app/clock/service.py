@@ -18,7 +18,7 @@ def get_base_date(db: Session) -> date:
 
 
 def send_reminders(db: Session, base_date: date) -> None:
-    """경고 재알림과 처리 기한 알림 (F-20-05, 2단계)."""
+    """경고 재알림과 회신 기한 알림 (F-20-05, 2단계)."""
     not_ready("해원", "send_reminders")
 
 

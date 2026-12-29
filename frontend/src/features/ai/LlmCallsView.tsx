@@ -85,7 +85,7 @@ export function LlmCallsView({ query, onChange, baseDate, total, days, uses, row
               value={query.date}
               min={days[0]?.date}
               max={baseDate}
-              onChange={({ target }) => target.value && set({ date: target.value })}
+              onChange={({ target }) => target.value && target.validity.valid && set({ date: target.value })}
             />
           </label>
         </div>
@@ -123,7 +123,12 @@ export function LlmCallsView({ query, onChange, baseDate, total, days, uses, row
                 cell: (row) => `${row.seconds.toFixed(1)}초`,
               },
               { label: '토큰', mobile: 'labeled', number: true, cell: (row) => cost(row.tokens) },
-              { label: '비용', mobile: 'value', number: true, cell: (row) => cost(row.cost) },
+              {
+                label: '비용',
+                mobile: 'value',
+                number: true,
+                cell: (row) => <><span className="mobile-label">비용 </span>{cost(row.cost)}</>,
+              },
             ]}
           />
         )}

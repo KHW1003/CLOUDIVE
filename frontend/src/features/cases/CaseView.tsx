@@ -49,27 +49,15 @@ type Props = {
   onList?: () => void
 }
 
-function EvidenceRow({
-  item,
-  servers,
-}: {
-  item: Investigation['evidence'][number]
-  servers: Investigation['servers']
-}) {
+function EvidenceRow({ item }: { item: Investigation['evidence'][number] }) {
   const [open, setOpen] = useState(false)
   const { table } = item
-  const counts = `${item.value} ${item.title} ${item.body}`
-    .replaceAll(',', '')
-    .match(/\d+(?=\s*대)/g)
-  const compact = counts?.some((count) =>
-    [servers.before, servers.after].includes(Number(count)),
-  )
   const content = (
     <>
-      {!compact && <strong>{item.value}</strong>}
+      <strong>{item.value}</strong>
       <span className="evidence-text">
         <b>{item.title}</b>
-        {!compact && ` ${item.body}`}
+        <span> {item.body}</span>
         <small>조회: {item.source}</small>
       </span>
       {table && <span aria-hidden="true">{open ? '−' : '+'}</span>}
@@ -77,7 +65,7 @@ function EvidenceRow({
   )
 
   return (
-    <li className={compact ? 'compact' : undefined}>
+    <li>
       {table ? (
         <button
           type="button"
@@ -132,62 +120,66 @@ export function CaseView({ finding, days, since, investigation, status, foundOn,
 
   return (
     <>
-      <PageHead
-        metric={['최근 7일 증가액', `${finding.project} ${finding.service}`, team, whereIs(finding.regions)]
-          .filter(Boolean)
-          .join(' · ')}
-        big={
-          <>
-            <span className="case-meta">
-              <span className={finding.grade}>
-                <span aria-hidden="true">⚠︎</span> {finding.grade === 'warning' ? '경고' : '주의'}
-              </span>
-              <span>{CASE_STATUS[status]}</span>
-              {foundOn && (
-                <span>
-                  찾은 날 {/^(\d{4})-\d{2}-\d{2}$/.test(foundOn) ? monthDay(foundOn) : foundOn}
+      <div className="case-overview">
+        <PageHead
+          metric={['최근 7일 증가액', `${finding.project} ${finding.service}`, team, whereIs(finding.regions)]
+            .filter(Boolean)
+            .join(' · ')}
+          big={
+            <>
+              <span className="case-meta">
+                <span className={finding.grade}>
+                  <span aria-hidden="true">⚠︎</span> {finding.grade === 'warning' ? '경고' : '주의'}
                 </span>
-              )}
-            </span>
-            <span className={finding.grade}>
-              <small>▲</small>
-              {cost(finding.change)}
-            </span>
-          </>
-        }
-        title={title}
-        sub={
-          <>
-            {cause} <span className="by">AI 추정</span>
-          </>
-        }
-        figure={
-          <Figure title="최근 5주의 하루 비용">
-            <DayLine days={days} usual={finding.average / 7} since={since} grade={finding.grade} />
-          </Figure>
-        }
-      />
-      <dl className="figures">
-        <div>
-          <dt>평소 한 주</dt>
-          <dd>{cost(finding.average)}</dd>
-        </div>
-        <div>
-          <dt>최근 7일</dt>
-          <dd>{cost(finding.recent)}</dd>
-        </div>
-        <div>
-          <dt>평소보다</dt>
-          <dd className="hot">▲{rate(finding.rate)}</dd>
-        </div>
-        <div>
-          <dt>회사 전체 증가액 중</dt>
-          <dd>
-            {rate(finding.share)}
-            <Ring value={finding.share} />
-          </dd>
-        </div>
-      </dl>
+                <span>{CASE_STATUS[status]}</span>
+                {foundOn && (
+                  <span>
+                    찾은 날 {/^(\d{4})-\d{2}-\d{2}$/.test(foundOn) ? monthDay(foundOn) : foundOn}
+                  </span>
+                )}
+              </span>
+              <span className={finding.grade}>
+                <small>▲</small>
+                {cost(finding.change)}
+              </span>
+            </>
+          }
+          title={title}
+          sub={
+            <>
+              {cause} <span className="by">AI 추정</span>
+            </>
+          }
+          figure={
+            <>
+              <dl className="figures">
+                <div>
+                  <dt>평소 한 주</dt>
+                  <dd>{cost(finding.average)}</dd>
+                </div>
+                <div>
+                  <dt>최근 7일</dt>
+                  <dd>{cost(finding.recent)}</dd>
+                </div>
+                <div>
+                  <dt>평소보다</dt>
+                  <dd className="hot">▲{rate(finding.rate)}</dd>
+                </div>
+                <div>
+                  <dt>회사 전체 증가액 중</dt>
+                  <dd>
+                    {rate(finding.share)}
+                    <Ring value={finding.share} />
+                  </dd>
+                </div>
+              </dl>
+              <Figure title="최근 5주의 하루 비용">
+                <DayLine days={days} usual={finding.average / 7} since={since} grade={finding.grade} />
+              </Figure>
+            </>
+          }
+        />
+      </div>
       <div className="split even">
         <div>
           <Figure
@@ -213,7 +205,7 @@ export function CaseView({ finding, days, since, investigation, status, foundOn,
             <h2>이렇게 판단했습니다</h2>
             <ol className="evidence">
               {evidence.map((item) => (
-                <EvidenceRow key={item.title} item={item} servers={servers} />
+                <EvidenceRow key={item.title} item={item} />
               ))}
             </ol>
           </section>

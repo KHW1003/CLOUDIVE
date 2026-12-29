@@ -164,7 +164,8 @@ export function Letter({
       <div className={`letter-increase ${increase > 0 ? grade : ''}`}>
         <span>{increase < 0 ? '줄어든 비용' : '늘어난 비용'}</span>
         <strong>
-          {direction}{Math.abs(increase).toLocaleString('ko-KR')}
+          {direction && <span>{direction}</span>}
+          {Math.abs(increase).toLocaleString('ko-KR')}
         </strong>
         {rate !== undefined && <b>{rate}%</b>}
       </div>
@@ -191,7 +192,7 @@ export function Letter({
 }
 
 const HISTORY_ACTION: Partial<Record<CaseStatus, string>> = {
-  checked: '확인함',
+  checked: '원인 확인함',
   drafting: '요청서 씀',
   approval_wait: '승인 요청함',
   delivered: '승인함',

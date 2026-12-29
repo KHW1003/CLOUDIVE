@@ -101,6 +101,8 @@ LINES = (
     Line("ml-train", "Compute", "vm-gpu-1", 2, "data", SEOUL_G, "dev"),
     Line("data-lake", "Storage", "object-standard", 3, "", SEOUL_G),
     Line("data-lake", "Compute", "vm-standard-4", 12, "", SEOUL_G),
+    # 같은 프로젝트에 태그가 있는 비용. 담당 팀을 추천할 근거가 된다
+    Line("data-lake", "Database", "db-standard-4", 4, "data", SEOUL_G),
     Line("infra-base", "Compute", "vm-standard-4", 15, "infra"),
     Line("infra-base", "Network", "egress", 3, "infra"),
     Line("infra-log", "Storage", "ssd-disk", 9, "infra", env=""),
@@ -115,16 +117,19 @@ LINES = (
 )
 
 EVENTS = (
-    # 시연에서 "다음 날"을 세 번 누르는 동안: 첫날 새 경고, 둘째 날 주의 두 건, 셋째 날 재알림
-    Event("new_resource", "stage-live", "Compute", -2, 30, 1.95),
-    Event("usage_up", "chat-core", "Network", -1, 24, 1.6),
-    Event("pricier_sku", "report-dw", "Compute", -1, 24, 1.6),
+    # 시연에서 "다음 날"을 세 번 누르는 동안 (기능 명세서 2장). 날짜와 배수를 바꾸면 순서가 어긋난다
+    # 첫째 날: 결제팀에 새 경고
+    Event("new_resource", "pay-batch", "Compute", -2, 30, 1.95),
+    # 둘째 날: 새 경고, 태그 없는 주의, 공연 행사. 행사는 이날 끝나 닫은 뒤 다시 걸리지 않는다
+    Event("usage_up", "chat-core", "Network", 1, 14, 2.85),
+    Event("no_team_tag", "data-lake", "Storage", 0, 14, 1.8),
+    Event("normal_event", "stage-live", "Network", 0, 3, 1.8),
     # 시연이 이어지는 4주
-    Event("no_team_tag", "data-lake", "Storage", 4, 14, 1.8),
+    Event("pricier_sku", "report-dw", "Compute", 4, 14, 1.6),
     Event("moved", "ticket-queue", "Compute", 5, 23, 1.7, source="stage-web"),
     Event("not_enough", "infra-base", "Network", 7, 14, 1.8),
     Event("usage_up", "chat-media", "Storage", 8, 14, 1.7),
-    Event("normal_event", "stage-live", "Network", 9, 6, 2.2),
+    Event("new_resource", "stage-live", "Compute", 9, 14, 1.7),
     Event("new_resource", "ml-train", "Compute", 12, 16, 2.0),
     Event("mixed_teams", "shared-cdn", "Network", 13, 14, 1.8),
     Event("pricier_sku", "pay-core", "Database", 15, 13, 1.7),

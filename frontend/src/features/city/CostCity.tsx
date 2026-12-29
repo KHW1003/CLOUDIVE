@@ -82,6 +82,7 @@ export function CostCity({ places, most, picked, onPick, pointed, tools, childre
               whereIs(place.regions),
               rateChange(growth(place)),
               place.grade ? GRADE[place.grade] : '정상',
+              teamName(place.team),
             ]
               .filter(Boolean)
               .join(', ')}
@@ -110,7 +111,7 @@ export function CostCity({ places, most, picked, onPick, pointed, tools, childre
                 </b>
                 <span>
                   <i>{teamName(place.team)} </i>
-                  {place.project} {place.service}
+                  {place.project}<span className="city-service"> {place.service}</span>
                 </span>
               </button>
             ),

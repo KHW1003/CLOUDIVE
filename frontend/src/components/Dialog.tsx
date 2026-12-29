@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, type ReactNode } from 'react'
+import { useId, useLayoutEffect, useRef, type ReactNode } from 'react'
 import { Button } from './Button'
 import { Icon } from './Icon'
 
@@ -8,7 +8,8 @@ type DialogProps = { title: string; onClose: () => void; children: ReactNode; ac
 export function Dialog({ title, onClose, children, actions }: DialogProps) {
   const ref = useRef<HTMLDialogElement>(null)
   const titleId = useId()
-  useEffect(() => {
+  // 화면에서 빠지기 전에 닫아야 열기 전에 누른 버튼으로 초점이 돌아간다
+  useLayoutEffect(() => {
     const dialog = ref.current
     dialog?.showModal()
     return () => dialog?.close()

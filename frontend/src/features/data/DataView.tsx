@@ -3,7 +3,7 @@ import { useState, type ReactNode } from 'react'
 import { Button } from '@/components/Button'
 import { DataTable } from '@/components/DataTable'
 import { ConfirmDialog } from '@/components/Dialog'
-import { cost, monthDay } from '@/lib/format'
+import { cost } from '@/lib/format'
 
 export type QualityCheck = {
   name: string
@@ -38,7 +38,7 @@ type Props = {
 }
 
 export function DataView(props: Props) {
-  const { baseDate, found, noTeam, raised = 0, failed, files, facts, city, onNextDay, onTags, onReset } = props
+  const { found, noTeam, raised = 0, failed, files, facts, city, onNextDay, onTags, onReset } = props
   const [resetting, setResetting] = useState(false)
   return (
     <>
@@ -58,16 +58,13 @@ export function DataView(props: Props) {
               <p className="lead">작성자에게 알렸습니다.</p>
             </>
           ) : (
-            <>
-              <p className="base-date">기준일은 {monthDay(baseDate)}입니다.</p>
-              <h1 className="lead">
-                {failed
-                  ? '탐지에 실패해 기준일을 넘기지 않았습니다.'
-                  : found === null
-                    ? '아직 넘긴 날이 없습니다.'
-                    : '새로 찾은 건이 없습니다.'}
-              </h1>
-            </>
+            <h1 className="check-headline">
+              {failed
+                ? '탐지에 실패해 기준일을 넘기지 않았습니다.'
+                : found === null
+                  ? '아직 넘긴 날이 없습니다.'
+                  : '새로 찾은 건이 없습니다.'}
+            </h1>
           )}
           <div className="acts">
             {onNextDay ? (
@@ -129,39 +126,47 @@ function CheckTable({ title, checks }: CheckedFile) {
   const rows = checks
     .filter((check) => check !== total)
     .toSorted((a, b) => Number(b.kind === 'look') - Number(a.kind === 'look'))
+  const share = (check: QualityCheck) => (
+    <span className="bar line-share" aria-hidden="true">
+      <i
+        className="fill"
+        style={{
+          width: `${count > 0 ? (check.count / count) * 100 : 0}%`,
+          minWidth: check.count > 0 ? '2px' : 0,
+        }}
+      />
+    </span>
+  )
+  const result = (check: QualityCheck) =>
+    check.kind === 'look' ? <b>{check.result}</b> : check.result
   return (
     <section>
       <h2>
         {title} <span className="check-total">전체 {cost(count)}줄</span>
       </h2>
-      <DataTable
-        caption={title}
-        rows={rows}
-        rowKey={(check) => check.name}
-        columns={[
-          { label: '점검한 것', cell: (check) => check.name },
-          { label: '줄 수', number: true, cell: (check) => cost(check.count) },
-          {
-            label: '전체에서 차지하는 크기',
-            cell: (check) => (
-              <span className="bar line-share" aria-hidden="true">
-                <i
-                  className="fill"
-                  style={{
-                    width: `${count > 0 ? (check.count / count) * 100 : 0}%`,
-                    minWidth: check.count > 0 ? '2px' : 0,
-                  }}
-                />
-              </span>
-            ),
-          },
-          {
-            label: '처리',
-            cell: (check) =>
-              check.kind === 'look' ? <b>{check.result}</b> : check.result,
-          },
-        ]}
-      />
+      <div className="check-table">
+        <DataTable
+          caption={title}
+          rows={rows}
+          rowKey={(check) => check.name}
+          columns={[
+            { label: '점검한 것', cell: (check) => check.name },
+            { label: '줄 수', number: true, cell: (check) => cost(check.count) },
+            { label: '전체에서 차지하는 크기', cell: share },
+            { label: '처리', cell: result },
+          ]}
+        />
+      </div>
+      {/* 폭이 좁으면 표 대신 카드로 보여 준다 */}
+      <ul className="check-cards">
+        {rows.map((check) => (
+          <li key={check.name}>
+            <h3>{check.name}</h3>
+            <b className="check-count">{cost(check.count)}줄</b>
+            <p>{result(check)}</p>
+          </li>
+        ))}
+      </ul>
       <p className="note">줄 수만 보여 주고 원본 값은 보여 주지 않습니다.</p>
     </section>
   )

@@ -190,6 +190,7 @@ export function CostsView(props: Props) {
               name: GROUP[by],
               compare: labels[1]!,
               values: labels.filter((_, n) => has[n]),
+              change: `${labels[1]!} 대비`,
             }}
             rows={rows}
             highlight

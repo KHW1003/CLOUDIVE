@@ -2,7 +2,7 @@
 
 | 항목 | 내용 |
 |---|---|
-| 문서 버전 | 1.9 |
+| 문서 버전 | 1.13 |
 | 작성일 | 2026-12-23 |
 | 작성 | 해원 |
 | 검토 | 목산, 세환, 채은 |
@@ -98,7 +98,7 @@
 | `agree` | 동의합니다 | 작성자 | `author_check` → `approval_wait` |
 | `revise` | 다시 고칩니다, 고쳐 쓰기 | 작성자 | `author_check` `rejected` → `drafting` |
 | `start` | 처리 시작 | 받는 팀 | `delivered` → `in_progress` |
-| `complete` | 완료 | 받는 팀 | `delivered` `in_progress` → `done_reply` |
+| `complete` | 완료 | 받는 팀 | `in_progress` → `done_reply` |
 | `unable` | 처리 불가 | 받는 팀 | `delivered` `in_progress` → `unable_reply` |
 | `cancel` | 취소 | 그 요청서를 쓴 작성자 | `delivered` `in_progress` → `canceled` |
 | `close` | 확인하고 닫기 | 작성자 | `done_reply` `unable_reply` → `closed` |
@@ -161,7 +161,7 @@
 | GET | `/api/requests` | 요청서 목록. 승인함과 받은 요청서도 이 주소를 쓴다 | 모두 | F-06-12, F-07-01, F-08-01 | 채은 | 1 |
 | GET | `/api/requests/{id}` | 요청서 내용, 모든 버전, 회신 | 모두 | F-06-06, F-06-11, F-07-01, F-08-01 | 채은 | 1 |
 | POST | `/api/requests/{id}/draft` | AI 초안 받기. 끝날 때까지 기다린다 (최대 1분) | 작성자 | F-06-01 | 세환 | 1 |
-| POST | `/api/requests/{id}/versions` | 고친 글 저장. 처리 기한도 함께 보낸다 | 작성자 | F-06-02, F-06-03 | 채은 | 1 |
+| POST | `/api/requests/{id}/versions` | 고친 글 저장. 회신 기한도 함께 보낸다 | 작성자 | F-06-02, F-06-03 | 채은 | 1 |
 | POST | `/api/requests/{id}/submit` | 승인 요청 | 작성자 | F-06-04 | 채은 | 1 |
 | POST | `/api/requests/{id}/withdraw` | 거둬들이기 | 작성자 | F-06-05 | 채은 | 1 |
 | POST | `/api/requests/{id}/agree` | 승인자가 고친 글에 동의 | 작성자 | F-06-06 | 채은 | 2 |
@@ -180,7 +180,7 @@
 - `sort=due`는 회신을 기다리는 요청서(`delivered`, `in_progress`)를 `due_date`가 이른 것부터 놓고, 나머지는 그 아래에 `updated_date`가 최근인 것부터 놓는다.
 - 상태를 바꾸는 API는 모두 `{"version": 7}`을 받는다. 이유나 한 일은 `reason`에 담는다. 성공하면 바뀐 요청서를 통째로 돌려준다.
 - 위의 상태 변경 API는 모양이 모두 같다. 채은이 `change_status`를 먼저 만들면 나머지는 짧게 끝난다.
-- 처리 기한의 범위 확인과 `due_date` 계산은 해원이 함수로 만들고, 채은의 저장과 승인 API가 부른다 (RQ-FLOW-10).
+- 회신 기한의 범위 확인과 `due_date` 계산은 해원이 함수로 만들고, 채은의 저장과 승인 API가 부른다 (RQ-FLOW-10).
 
 ### 3.5 비용, 태그, 보고서
 
@@ -248,7 +248,7 @@
     {"rank_no": 1, "case_id": 12, "project_id": "결제", "service": "Compute", "grade": "warning",
      "team": {"id": 2, "name": "결제팀"}, "status": "new",
      "recent_cost": 1284, "baseline_cost": 802, "increase_amount": 482, "increase_rate": 0.601,
-     "daily": [115, 114, 116], "reason": "리소스가 12개에서 19개로 늘었습니다."}
+     "daily": [115, 114, 116], "cause_code": "new_resource", "reason": "리소스가 12개에서 19개로 늘었습니다."}
   ],
   "team_cost": null
 }
@@ -256,6 +256,7 @@
 
 `code`는 `unopened_warning` `rejected` `edited` `replied` `overdue` `approval_wait` `new_request` `in_progress` `team_wait` `detection_failed`다. 건수가 0이어도 보낸다.
 
+- `cause_code`는 마지막 조사에서 찾은 원인이다. 조사하지 않았거나 판단을 보류하면 `null`이다. 화면이 이 값으로 해결 방법을 고른다(F-02-04).
 - `daily`는 최근 14일의 하루 비용이다(위에서는 3일만 적었다). 1단계에서는 `reason`을 `null`로 주고, 화면은 이유 없이 보여 준다.
 - 받는 팀에게는 `briefing` 대신 `team_cost`를 준다. 다른 역할에게는 `null`이다.
 
@@ -489,7 +490,7 @@ def get_base_date(db) -> date
 | `notify` | 받을 사람을 `kind`로 찾는다. 같은 알림이 이미 있으면 아무 일도 하지 않는다. 새로 넣은 수를 돌려준다 |
 | `call_llm` | 보내기 전에 두 민감 ID가 있는지 확인한다. 숫자가 다르면 한 번 다시 부른다. 1분이 지나면 `LlmFailed`, 꺼 두었으면 `LlmDisabled`를 낸다. 호출 기록은 앞의 일이 취소돼도 남긴다 |
 
-**저장을 끝내는 곳(commit)은 API 쪽 한 곳이다.** 위 함수는 `db`를 받아 쓰기만 하고 끝내지 않는다. 그래야 중간에 실패하면 모두 되돌릴 수 있다. `call_llm`만 예외로 기록을 따로 저장한다.
+**저장을 끝내는 곳(commit)은 API 쪽 한 곳이다.** 위 함수는 `db`를 받아 쓰기만 하고 끝내지 않는다. 그래야 중간에 실패하면 모두 되돌릴 수 있다. 예외는 둘이다. `call_llm`은 호출 기록을, 명령으로 도는 `load_data`는 실패한 기록을 남기려고 스스로 저장한다.
 
 ### 5.2 기준일이 넘어갈 때
 
@@ -499,7 +500,7 @@ def get_base_date(db) -> date
 |---|---|---|---|
 | 1 | `detect(db, base_date)` 탐지 (F-20-02) | 해원 | 모두 되돌린다 |
 | 2 | `update_cases(db, run_id)` 건 만들기 (F-20-03) | 해원 | 모두 되돌린다 |
-| 3 | `send_case_alerts(db, run_id)` 경고와 주의 알림 (F-20-04) | 세환 | 모두 되돌린다 |
+| 3 | `send_case_alerts(db, run_id)` 경고와 주의 알림 (F-20-04). 매일 저절로 도는 탐지는 `is_auto=True`로 부른다. 그러면 알림 시각부터 보인다 | 세환 | 모두 되돌린다 |
 | 4 | `send_reminders(db, base_date)` 재알림과 기한 (F-20-05, 2단계) | 해원 | 모두 되돌린다 |
 | 5 | 기준일을 넘기고 저장을 끝낸다. **여기서 화면에 답한다** | 해원 | 모두 되돌린다 |
 | 6 | `investigate_warnings(base_date)` 자동 조사 (F-20-06) | 세환 | 그 건만 실패로 남긴다 |
@@ -595,4 +596,8 @@ frontend/src/
 | 1.6 | 2026-12-29 | 비용 조회(4.6)에 `first_date`와 `usual`을 더하고 `compare`의 모양을 적음 |
 | 1.7 | 2026-12-29 | 데이터 관리(`GET /api/data/status`)의 모양을 더함(4.11) |
 | 1.8 | 2026-12-29 | 태그 준수율의 `missing`과 `recent_cost`가 담는 값을 분명히 적음(4.10) |
-| 1.9 | 2026-12-29 | 데이터 관리에 그날 경고로 올라간 건 `raised`를 더함(4.11). 준수율 `by_cost`를 0과 1 사이로 막음(4.10) |
+| 1.9 | 2026-12-29 | `send_case_alerts`에 자동 탐지인지 알려 주는 `is_auto`를 더함(5.2) |
+| 1.10 | 2026-12-29 | 스스로 저장하는 함수에 `load_data`를 더함(5.1) |
+| 1.11 | 2026-12-29 | `complete`는 `in_progress`에서만 할 수 있게 고침(2.4). "처리 기한"을 "회신 기한"으로 고침 |
+| 1.12 | 2026-12-29 | 홈의 브리핑에 `cause_code` 추가(4.2). 해결 방법을 고르는 데 쓴다. **팀 동의 전** |
+| 1.13 | 2026-12-29 | 데이터 관리에 그날 경고로 올라간 건 `raised`를 더함(4.11). 준수율 `by_cost`를 0과 1 사이로 막음(4.10) |

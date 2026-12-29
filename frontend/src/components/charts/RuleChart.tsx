@@ -1,5 +1,5 @@
 /** 왜 알렸는지 보여 주는 점 그래프. 오른쪽 위로 갈수록 많이, 크게 늘어난 곳이고 칠한 칸이 알림 기준이다 */
-import { useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { GRADE, type Grade } from '@/lib/codes'
 import { rate } from '@/lib/format'
 
@@ -18,8 +18,50 @@ export type Rules = Record<'warning' | 'caution', { rate: number; share: number 
 
 const round = (value: number) => Math.ceil(value * 10 + 0.4) / 10
 
-export function RuleChart({ spots, rules }: { spots: RuleSpot[]; rules: Rules }) {
+/** 눈금선은 원래 자리에 두고 글자만 축을 따라 옮긴다 */
+function fitTicks(field: HTMLElement, vertical: boolean) {
+  const length = vertical ? field.clientHeight : field.clientWidth
+  const selector = vertical ? '.tick.up' : '.tick.across'
+  const gap = 6
+  const labels = Array.from(field.querySelectorAll<HTMLElement>(selector), (tick) => {
+    const size = vertical ? tick.offsetHeight : tick.offsetWidth
+    const center = vertical ? length - tick.offsetTop - size : tick.offsetLeft
+    return { tick, size, start: center - size / 2, limit: tick.classList.contains('limit') }
+  })
+  const occupied = labels.filter((label) => label.limit)
+  const [first, second] = occupied
+  if (!first) return
+
+  const min = vertical ? (labels[0] === first ? -6 : 13) : 0
+  const max = length + (vertical ? 6 : 16)
+  const shift = second ? Math.max(0, (first.start + first.size + gap - second.start) / 2) : 0
+  const move = (label: typeof first, start: number) => {
+    label.tick.style.setProperty('--shift', `${start - label.start}px`)
+    label.start = start
+  }
+  const room = max - first.size - (second ? second.size + gap : 0)
+  move(first, Math.max(min, Math.min(first.start - shift, room)))
+  if (second) {
+    const start = Math.max(second.start + shift, first.start + first.size + gap)
+    move(second, Math.min(start, max - second.size))
+  }
+
+  for (const label of labels) {
+    const crowded = !label.limit && occupied.some((other) =>
+      label.start < other.start + other.size + gap && other.start < label.start + label.size + gap,
+    )
+    label.tick.style.visibility = crowded ? 'hidden' : ''
+    if (!label.limit && !crowded) occupied.push(label)
+  }
+}
+
+export function RuleChart({ spots, rules, axisNames }: {
+  spots: RuleSpot[]
+  rules: Rules
+  axisNames?: { rate: string; share: string }
+}) {
   const [at, setAt] = useState<string>()
+  const fieldRef = useRef<HTMLDivElement>(null)
   const wide = Math.max(round(rules.warning.share), ...spots.map((spot) => round(spot.share)))
   const high = Math.max(round(rules.warning.rate), ...spots.map((spot) => round(spot.rate)))
   const x = (share: number) => (share / wide) * 100
@@ -33,15 +75,36 @@ export function RuleChart({ spots, rules }: { spots: RuleSpot[]; rules: Rules })
     return [...regular, ...marks].sort((a, b) => a - b).map((value) => ({
       value,
       limit: marks.includes(value),
-      offset: marks.indexOf(value) === 1 && (value - marks[0]!) / most < space,
     }))
   }
   const shares = ticks(wide, wide > 0.6 ? 0.2 : 0.1, [rules.caution.share, rules.warning.share], 0.14)
   const rates = ticks(high, high > 2 ? 1 : high > 1 ? 0.5 : 0.2, [rules.caution.rate, rules.warning.rate], 0.065)
+  useLayoutEffect(() => {
+    const field = fieldRef.current
+    if (!field) return
+    const layout = () => {
+      fitTicks(field, false)
+      fitTicks(field, true)
+    }
+    layout()
+    if (typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(layout)
+    observer.observe(field)
+    field.querySelectorAll('.tick').forEach((tick) => observer.observe(tick))
+    return () => observer.disconnect()
+  }, [wide, high, rules.caution.share, rules.warning.share, rules.caution.rate, rules.warning.rate])
+
   return (
     <div className="rule-chart">
-      <p className="axis-name">평소보다 늘어난 비율</p>
-      <div className="field" onPointerLeave={() => setAt(undefined)}>
+      <div className="rule-heading">
+        <p className="axis-name">{axisNames?.rate ?? '평소보다 늘어난 비율'}</p>
+        {(['warning', 'caution'] as const).map((grade) => (
+          <span key={grade} className={`rule-key ${grade}`}>
+            {GRADE[grade]}
+          </span>
+        ))}
+      </div>
+      <div ref={fieldRef} className="field" onPointerLeave={() => setAt(undefined)}>
         {(['caution', 'warning'] as const).map((grade) => (
           <span
             key={grade}
@@ -54,24 +117,23 @@ export function RuleChart({ spots, rules }: { spots: RuleSpot[]; rules: Rules })
           <span
             key={grade}
             className={`zone ${grade}`}
+            aria-hidden="true"
             style={{ left: `${x(rules[grade].share)}%`, bottom: `${y(rules[grade].rate)}%` }}
-          >
-            {GRADE[grade]}
-          </span>
+          />
         ))}
-        {shares.map(({ value, limit, offset }) => (
+        {shares.map(({ value, limit }) => (
           <span
             key={value}
-            className={`tick across${limit ? ' limit' : ''}${offset ? ' offset' : ''}`}
+            className={`tick across${limit ? ' limit' : ''}`}
             style={{ left: `${x(value)}%` }}
           >
             {Math.round(value * 100)}%
           </span>
         ))}
-        {rates.map(({ value, limit, offset }) => (
+        {rates.map(({ value, limit }) => (
           <span
             key={value}
-            className={`tick up${limit ? ' limit' : ''}${offset ? ' offset' : ''}`}
+            className={`tick up${limit ? ' limit' : ''}`}
             style={{ bottom: `${y(value)}%` }}
           >
             {Math.round(value * 100)}%
@@ -102,7 +164,7 @@ export function RuleChart({ spots, rules }: { spots: RuleSpot[]; rules: Rules })
           )
         })}
       </div>
-      <p className="axis-name horizontal">회사 전체 증가액에서 차지하는 몫</p>
+      <p className="axis-name horizontal">{axisNames?.share ?? '회사 전체 증가액에서 차지하는 몫'}</p>
     </div>
   )
 }

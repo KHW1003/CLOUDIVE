@@ -1,5 +1,6 @@
-/* 첫 장면: 왼쪽에 핵심 문장, 가운데에 비용 도시, 오른쪽에 팀별 원그래프 */
+/* 첫 장면: 왼쪽에 핵심 문장, 가운데에 비용 도시, 날짜 자 아래에 팀별 원그래프 */
 .city-stage { position: relative; max-width: none; margin-inline: calc(var(--side) * -1); width: auto; }
+main:has(> .city-stage) { --page: calc(1440px - var(--side) * 2); }
 main > .city-stage { max-width: none; width: calc(100% + var(--side) * 2); }
 .city-text {
   position: absolute;
@@ -15,23 +16,29 @@ main > .city-stage { max-width: none; width: calc(100% + var(--side) * 2); }
   line-height: 1.25;
   letter-spacing: -.035em;
 }
-.city-share {
-  position: absolute;
-  z-index: 5;
-  top: 26px;
-  right: max(var(--side), calc((100% - 1440px) / 2 + var(--side)));
-  width: 264px;
-}
+.city-share { max-width: 1440px; margin-inline: auto; padding: 26px var(--side) 0; }
 .city-share h3 { margin-bottom: 14px; padding-top: 12px; border-top: 1px solid var(--ink); font-size: 16px; }
-.city-share .donut { grid-template-columns: minmax(0, 1fr); gap: 12px; }
-.city-share .donut svg { width: 206px; margin-inline: auto; }
-.city-share .donut li { padding-block: 4px; line-height: 1.4; }
+.city-share .donut { grid-template-columns: 200px minmax(0, 1fr); gap: 40px; }
+.city-share .donut svg { width: 100%; }
+.city-share .donut li { padding-block: 9px; line-height: 1.4; }
 .city-share .donut ul:has(small) {
   display: grid;
   grid-template-columns: 11px minmax(0, 1fr) repeat(3, max-content);
   column-gap: 6px;
 }
-.city-share .donut ul:has(small) li { grid-column: 1 / -1; }
+.city-share .donut ul:has(small) li { grid-column: span 5; }
+.city-share .split-legend .donut-head[aria-hidden=true] { display: none; }
+/* 넓은 화면에서는 이름표를 두 줄로 나란히 둔다 */
+@media (min-width: 960px) {
+  .city-share .split-legend .donut-head[aria-hidden=true] { display: grid; }
+}
+@media print and (min-width: 960px) {
+  .city-share .donut ul:has(small) {
+    grid-template-columns: repeat(2, 11px minmax(0, 1fr) max-content max-content max-content);
+    column-gap: 16px;
+  }
+  .city-share .donut ul:has(small) li:nth-child(odd) { margin-right: 32px; }
+}
 @container legend (min-width: 230px) {
   .city-share .donut ul:has(small) li {
     grid-template-columns: subgrid;
@@ -42,6 +49,21 @@ main > .city-stage { max-width: none; width: calc(100% + var(--side) * 2); }
     grid-area: auto;
     text-align: right;
     font-size: 13px;
+  }
+}
+@media screen and (min-width: 960px) {
+  .city-share .donut ul.split-legend:has(small) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 48px;
+  }
+  .city-share .donut ul.split-legend:has(small) li {
+    grid-column: auto;
+    grid-template-columns: 11px min(120px, 23%) minmax(0, 1fr) minmax(70px, 1fr) minmax(84px, 1fr);
+    column-gap: 8px;
+  }
+  .city-share .split-legend li :is(b, em, small),
+  .city-share .split-legend .donut-head span {
+    justify-self: end;
   }
 }
 .metric { color: var(--secondary); font-size: 15px; }
@@ -210,24 +232,9 @@ main > .city-stage { max-width: none; width: calc(100% + var(--side) * 2); }
 .city-table { padding: 26px max(var(--side), calc((100% - 1440px) / 2 + var(--side))) 40px calc(max(var(--side), calc((100% - 1440px) / 2 + var(--side))) + 350px); }
 .city-table > .small-button { display: flex; margin: 0 0 14px auto; }
 
-@media (min-width: 1280px) and (max-width: 1439px) {
-  .city-share .donut { gap: 8px; }
-  .city-share .donut svg { width: 172px; }
-  .city-share .donut li { padding-block: 3px; }
-}
 @media (max-width: 1279px) {
-  .city-stage { display: grid; grid-template-columns: minmax(0, 1fr) 470px; grid-template-areas: "text share" "city city" "ruler ruler"; }
-  .city-text { grid-area: text; position: static; width: auto; max-width: 620px; padding: 28px var(--side) 0; }
-  .city-share { grid-area: share; position: static; width: auto; padding: 28px var(--side) 0 0; }
-  .city-share .donut { grid-template-columns: 160px minmax(0, 1fr); gap: 18px; }
-  .city-share .donut svg { width: 100%; }
-  .city-view, .city-table { grid-area: city; min-width: 0; }
-  .ruler { grid-area: ruler; }
+  .city-text { position: static; width: auto; max-width: 620px; padding: 28px var(--side) 0; }
   .city-table { padding: 28px var(--side) 32px; }
-}
-@media (max-width: 860px) {
-  .city-stage { grid-template-columns: minmax(0, 1fr); grid-template-areas: "text" "city" "ruler" "share"; }
-  .city-share { padding: 28px var(--side); border-bottom: 1px solid var(--line); }
 }
 @media (max-width: 700px) {
   .big { font-size: 66px; }
@@ -246,8 +253,9 @@ main > .city-stage { max-width: none; width: calc(100% + var(--side) * 2); }
     max-height: max(280px, calc(100svh - 486px - env(safe-area-inset-bottom)));
   }
   .city-text:has(> .home-headline) + .city-view .city-label { min-height: 44px; }
-  .city-text:has(> .home-headline) + .city-view .city-label span i,
+  .city-text:has(> .home-headline) + .city-view .city-label > span,
   .city-text:has(> .home-headline) + .city-view .city-team { font-size: 13px; }
+  .city-text:has(> .home-headline) + .city-view .city-label span > :is(i, .city-service) { display: none; }
   .city-label b { font-size: 13px; }
   .city-label b[data-rate] { gap: 0; font-size: 0; }
   .city-label b[data-rate]::after { content: attr(data-rate); margin-left: 5px; font-size: 13px; }
@@ -260,8 +268,9 @@ main > .city-stage { max-width: none; width: calc(100% + var(--side) * 2); }
     inset: -4px 0;
   }
   .city-team { padding: 0 5px; font-size: 11px; }
-  .city-share .donut { grid-template-columns: minmax(0, 1fr); }
-  .city-share .donut svg { width: 210px; }
+  .city-share .donut { grid-template-columns: minmax(0, 1fr); gap: 18px; }
+  .city-share .donut svg { width: 210px; margin-inline: auto; }
+  .city-share .donut li { padding-block: 4px; }
   .city-tools { position: static; transform: none; width: auto; flex-wrap: wrap; padding-bottom: 12px; }
   .city-name { position: static; padding: 0 var(--side); }
   .city-key { position: static; padding: 4px var(--side) 14px; }

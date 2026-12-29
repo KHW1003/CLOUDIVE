@@ -118,6 +118,19 @@ export function RequestForm(props: Props) {
   const dueOk = Number.isInteger(+due) && +due >= DUE.min && +due <= DUE.max
   const odd = (cause.match(/\d[\d,]*/g) ?? []).filter((found) => !knownNumbers.includes(found))
 
+  const requestApproval = () => {
+    const sheet = form.current
+    if (!sheet) return
+    for (const field of sheet.querySelectorAll('textarea')) {
+      if (field.value.trim()) continue
+      field.setCustomValidity('내용을 적어 주십시오.')
+      field.focus()
+      field.reportValidity()
+      return
+    }
+    if (sheet.reportValidity()) onSubmit()
+  }
+
   return (
     <>
       <PageHead
@@ -135,6 +148,9 @@ export function RequestForm(props: Props) {
         id="form"
         className="split paper-side request-sheet"
         ref={form}
+        onInput={(event) => {
+          if (event.target instanceof HTMLTextAreaElement) event.target.setCustomValidity('')
+        }}
         onSubmit={(event) => event.preventDefault()}
       >
         <Letter
@@ -162,7 +178,7 @@ export function RequestForm(props: Props) {
           }
         >
           <label className="days">
-            처리 기한{' '}
+            회신 기한{' '}
             <input
               type="number"
               {...DUE}
@@ -191,7 +207,7 @@ export function RequestForm(props: Props) {
         <History items={history} />
       </form>
       <Decide text={`승인받기 전에는 ${team}에 보이지 않습니다.`}>
-        <Button primary onClick={() => form.current?.reportValidity() && onSubmit()}>
+        <Button primary onClick={requestApproval}>
           승인 요청하기
         </Button>
       </Decide>
