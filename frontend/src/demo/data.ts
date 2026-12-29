@@ -188,14 +188,15 @@ export const cityDays = (today: string): CityDay[] =>
 
 /** 팀이나 환경 태그가 없는 비용. 뒤의 두 곳은 환경 태그만 없다 */
 export function tagging(today: string) {
-  const none = measure(SPOTS.filter((at) => !at.team), today).recent
+  const recent = (spots: Spot[]) => sum(spots, addDays(today, -27), today)
+  const none = recent(SPOTS.filter((at) => !at.team))
   const missing = [
     { project: 'data-lake', tag: '팀', recent: none },
-    { project: 'chat-media', tag: '환경', recent: 410 },
-    { project: 'infra-log', tag: '환경', recent: 230 },
+    { project: 'chat-media', tag: '환경', recent: 1640 },
+    { project: 'infra-log', tag: '환경', recent: 920 },
   ]
   const untagged = missing.reduce((total, row) => total + row.recent, 0)
-  return { missing, byCost: 1 - untagged / measure(SPOTS, today).recent, byLine: 0.898 }
+  return { missing, byCost: 1 - untagged / recent(SPOTS), byLine: 0.898 }
 }
 
 /** 비용이 늘어난 모든 곳 */

@@ -25,7 +25,7 @@ beforeEach(() => {
 afterEach(cleanup)
 
 it('하루를 넘긴 뒤 원인 확인부터 종료까지 이어진다', () => {
-  expect(title()).toBe('알림 기준을 넘은 곳이 없습니다.')
+  expect(title()).toBe('새로 찾은 건이 없습니다.')
   press('다음 날로 넘기기')
   expect(title()).toBe('평소보다 많이 쓴 곳 3건을 찾았습니다.')
 

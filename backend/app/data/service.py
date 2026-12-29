@@ -15,11 +15,14 @@ from sqlalchemy.orm import Session
 
 from app.auth.models import Team
 from app.clock.models import AppState
+from app.clock.repository import find_app_state
 from app.common.codes import DataKind, RunStatus
 from app.common.config import ROOT_DIR, get_config
+from app.common.errors import ApiError
 from app.costs.models import BillingRaw, CostDaily
-from app.data import sample
+from app.data import repository, sample
 from app.data.models import LoadRun, QualityCheck
+from app.data.schemas import CheckOut, DetectionOut, FileTotals, LoadOut, StatusOut
 from app.detection.models import DetectionRun
 
 SAMPLE_DIR = ROOT_DIR / "samples" / "stage-duck"
@@ -101,6 +104,41 @@ def load_data(db: Session) -> None:
     print(f"원본 {run.raw_rows}줄, 일별 {run.mart_rows}줄")
     for (source, code), count in counts.items():
         print(f"  {source} {code}: {count}")
+
+
+def read_status(db: Session) -> StatusOut:
+    """지금 쓰는 데이터의 상태 (F-11-01). 비용은 기준일까지만 더한다."""
+    state = find_app_state(db)
+    load = repository.find_last_load(db, RunStatus.DONE)
+    if state is None or load is None:
+        raise ApiError("not_found", "적재한 데이터가 없습니다.")
+    failed = repository.find_last_load(db, RunStatus.FAILED)
+    raw, mart, first_date = repository.find_totals(db, state.base_date)
+    return StatusOut(
+        data_kind=state.data_kind,
+        first_date=first_date,
+        last_date=state.last_date,
+        base_date=state.base_date,
+        load=LoadOut(
+            raw_rows=load.raw_rows,
+            mart_rows=load.mart_rows,
+            finished_at=load.finished_at,
+            failed_at=failed.finished_at if failed and failed.id > load.id else None,
+        ),
+        checks=[CheckOut.model_validate(row) for row in repository.find_checks(db, load.id)],
+        totals=FileTotals(raw=raw, mart=mart, difference=mart - raw),
+        detection=_read_detection(db),
+    )
+
+
+def _read_detection(db: Session) -> DetectionOut | None:
+    run = repository.find_last_detection(db)
+    if run is None:
+        return None
+    found = no_team = None
+    if run.kind == "daily" and run.status == RunStatus.DONE:
+        found, no_team = repository.count_found(db, run.base_date)
+    return DetectionOut(base_date=run.base_date, status=run.status, found=found, no_team=no_team)
 
 
 def _data_dir() -> Path:

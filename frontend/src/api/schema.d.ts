@@ -4,6 +4,23 @@
  */
 
 export interface paths {
+    "/api/auth/login": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Login */
+        post: operations["login_api_auth_login_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/health": {
         parameters: {
             query?: never;
@@ -38,6 +55,23 @@ export interface paths {
          * @description 역할만 골라 들어가는 임시 로그인. 배포한 서버에는 이 주소가 없다.
          */
         post: operations["dev_login_api_dev_login_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/teams": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Teams */
+        get: operations["read_teams_api_teams_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -118,6 +152,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/data/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Status
+         * @description 적재 결과와 품질 점검, 두 파일의 합계, 마지막 탐지 (F-11-01).
+         */
+        get: operations["read_status_api_data_status_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tags/compliance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Compliance
+         * @description 기준일까지 최근 28일의 태그 준수율과, 태그 없는 비용이 큰 프로젝트.
+         */
+        get: operations["read_compliance_api_tags_compliance_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -134,6 +208,23 @@ export interface components {
             is_last_date: boolean;
             /** Llm Enabled */
             llm_enabled: boolean;
+        };
+        /** CheckOut */
+        CheckOut: {
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "raw" | "mart" | "both";
+            /** Check Code */
+            check_code: string;
+            /** Item Count */
+            item_count: number;
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "excluded" | "kept";
         };
         /** CompareOut */
         CompareOut: {
@@ -162,6 +253,18 @@ export interface components {
             total: components["schemas"]["PeriodCosts"];
             /** Teams */
             teams: components["schemas"]["PeriodTeam"][];
+        };
+        /**
+         * ComplianceOut
+         * @description 기준일까지 최근 28일. 기록이 없으면 비율은 null 이다.
+         */
+        ComplianceOut: {
+            /** By Cost */
+            by_cost: number | null;
+            /** By Line */
+            by_line: number | null;
+            /** Projects */
+            projects: components["schemas"]["UntaggedProject"][];
         };
         /** DailyOut */
         DailyOut: {
@@ -229,6 +332,19 @@ export interface components {
             /** Children */
             children: components["schemas"]["DayPlace"][] | null;
         };
+        /** DetectionOut */
+        DetectionOut: {
+            /**
+             * Base Date
+             * Format: date
+             */
+            base_date: string;
+            status: components["schemas"]["RunStatus"];
+            /** Found */
+            found: number | null;
+            /** No Team */
+            no_team: number | null;
+        };
         /** DevLoginIn */
         DevLoginIn: {
             role: components["schemas"]["Role"];
@@ -240,6 +356,18 @@ export interface components {
             /** Message */
             message: string;
         };
+        /**
+         * FileTotals
+         * @description 기준일까지의 두 파일 합계.
+         */
+        FileTotals: {
+            /** Raw */
+            raw: number;
+            /** Mart */
+            mart: number;
+            /** Difference */
+            difference: number;
+        };
         /** HealthOut */
         HealthOut: {
             /**
@@ -249,6 +377,27 @@ export interface components {
             server: string;
             /** Database */
             database: string;
+        };
+        /** LoadOut */
+        LoadOut: {
+            /** Raw Rows */
+            raw_rows: number;
+            /** Mart Rows */
+            mart_rows: number;
+            /**
+             * Finished At
+             * Format: date-time
+             */
+            finished_at: string;
+            /** Failed At */
+            failed_at: string | null;
+        };
+        /** LoginIn */
+        LoginIn: {
+            /** Email */
+            email: string;
+            /** Password */
+            password: string;
         };
         /** MeOut */
         MeOut: {
@@ -319,6 +468,39 @@ export interface components {
          */
         Role: "writer" | "approver" | "receiver" | "admin";
         /**
+         * RunStatus
+         * @enum {string}
+         */
+        RunStatus: "running" | "done" | "failed";
+        /** StatusOut */
+        StatusOut: {
+            data_kind: components["schemas"]["DataKind"];
+            /** First Date */
+            first_date: string | null;
+            /**
+             * Last Date
+             * Format: date
+             */
+            last_date: string;
+            /**
+             * Base Date
+             * Format: date
+             */
+            base_date: string;
+            load: components["schemas"]["LoadOut"];
+            /** Checks */
+            checks: components["schemas"]["CheckOut"][];
+            totals: components["schemas"]["FileTotals"];
+            detection: components["schemas"]["DetectionOut"] | null;
+        };
+        /** TeamsOut */
+        TeamsOut: {
+            /** Items */
+            items: components["schemas"]["NamedRef"][];
+            /** Total */
+            total: number;
+        };
+        /**
          * Theme
          * @enum {string}
          */
@@ -342,6 +524,15 @@ export interface components {
             /** Cost */
             cost: number | null;
         };
+        /** UntaggedProject */
+        UntaggedProject: {
+            /** Project Id */
+            project_id: string;
+            /** Missing */
+            missing: ("team" | "env")[];
+            /** Recent Cost */
+            recent_cost: number;
+        };
         /** UserOut */
         UserOut: {
             /** Id */
@@ -361,6 +552,46 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    login_api_auth_login_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LoginIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Default Response */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     check_health_api_health_get: {
         parameters: {
             query?: never;
@@ -418,6 +649,44 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Default Response */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    read_teams_api_teams_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamsOut"];
+                };
             };
             /** @description Unprocessable Entity */
             422: {
@@ -574,6 +843,82 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CompareOut"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Default Response */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    read_status_api_data_status_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StatusOut"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Default Response */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    read_compliance_api_tags_compliance_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ComplianceOut"];
                 };
             };
             /** @description Unprocessable Entity */

@@ -1,5 +1,7 @@
 from datetime import date
 
+from pydantic import Field
+
 from app.common.codes import DataKind, Role, Theme
 from app.common.schemas import ApiModel, NamedRef
 
@@ -24,6 +26,16 @@ class AppOut(ApiModel):
 class MeOut(ApiModel):
     user: UserOut
     app: AppOut
+
+
+class LoginIn(ApiModel):
+    email: str = Field(min_length=1, max_length=254)
+    password: str = Field(min_length=1, max_length=200)
+
+
+class TeamsOut(ApiModel):
+    items: list[NamedRef]
+    total: int
 
 
 class DevLoginIn(ApiModel):
