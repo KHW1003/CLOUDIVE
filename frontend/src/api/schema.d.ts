@@ -118,6 +118,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/data/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Status
+         * @description 적재 결과와 품질 점검, 두 파일의 합계, 마지막 탐지 (F-11-01).
+         */
+        get: operations["read_status_api_data_status_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -134,6 +154,23 @@ export interface components {
             is_last_date: boolean;
             /** Llm Enabled */
             llm_enabled: boolean;
+        };
+        /** CheckOut */
+        CheckOut: {
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "raw" | "mart" | "both";
+            /** Check Code */
+            check_code: string;
+            /** Item Count */
+            item_count: number;
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "excluded" | "kept";
         };
         /** CompareOut */
         CompareOut: {
@@ -229,6 +266,19 @@ export interface components {
             /** Children */
             children: components["schemas"]["DayPlace"][] | null;
         };
+        /** DetectionOut */
+        DetectionOut: {
+            /**
+             * Base Date
+             * Format: date
+             */
+            base_date: string;
+            status: components["schemas"]["RunStatus"];
+            /** Found */
+            found: number | null;
+            /** No Team */
+            no_team: number | null;
+        };
         /** DevLoginIn */
         DevLoginIn: {
             role: components["schemas"]["Role"];
@@ -240,6 +290,18 @@ export interface components {
             /** Message */
             message: string;
         };
+        /**
+         * FileTotals
+         * @description 기준일까지의 두 파일 합계.
+         */
+        FileTotals: {
+            /** Raw */
+            raw: number;
+            /** Mart */
+            mart: number;
+            /** Difference */
+            difference: number;
+        };
         /** HealthOut */
         HealthOut: {
             /**
@@ -249,6 +311,20 @@ export interface components {
             server: string;
             /** Database */
             database: string;
+        };
+        /** LoadOut */
+        LoadOut: {
+            /** Raw Rows */
+            raw_rows: number;
+            /** Mart Rows */
+            mart_rows: number;
+            /**
+             * Finished At
+             * Format: date-time
+             */
+            finished_at: string;
+            /** Failed At */
+            failed_at: string | null;
         };
         /** MeOut */
         MeOut: {
@@ -318,6 +394,32 @@ export interface components {
          * @enum {string}
          */
         Role: "writer" | "approver" | "receiver" | "admin";
+        /**
+         * RunStatus
+         * @enum {string}
+         */
+        RunStatus: "running" | "done" | "failed";
+        /** StatusOut */
+        StatusOut: {
+            data_kind: components["schemas"]["DataKind"];
+            /** First Date */
+            first_date: string | null;
+            /**
+             * Last Date
+             * Format: date
+             */
+            last_date: string;
+            /**
+             * Base Date
+             * Format: date
+             */
+            base_date: string;
+            load: components["schemas"]["LoadOut"];
+            /** Checks */
+            checks: components["schemas"]["CheckOut"][];
+            totals: components["schemas"]["FileTotals"];
+            detection: components["schemas"]["DetectionOut"] | null;
+        };
         /**
          * Theme
          * @enum {string}
@@ -574,6 +676,44 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CompareOut"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Default Response */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    read_status_api_data_status_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StatusOut"];
                 };
             };
             /** @description Unprocessable Entity */
