@@ -43,7 +43,7 @@ export const PEOPLE: Record<Role, { name: string; role: string }> = {
   admin: { name: '문가온', role: '관리자' },
   writer: { name: '윤서진', role: '작성자' },
   approver: { name: '한도윤', role: '승인자' },
-  receiver: { name: '오하람', role: '공연 팀' },
+  receiver: { name: '오하람', role: '공연팀' },
 }
 
 /** 지금 누구 차례인지. 적지 않은 상태는 작성자 차례다 */

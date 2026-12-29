@@ -40,7 +40,7 @@ it('하루를 넘긴 뒤 원인 확인부터 종료까지 이어진다', () => {
   press('승인하기')
   press('승인합니다')
 
-  press('오하람 공연 팀')
+  press('오하람 공연팀')
   expect(title()).toMatch(/^평소보다 .* 많습니다\.$/)
   press('1새 요청서')
   press('처리 시작하기')
@@ -51,7 +51,7 @@ it('하루를 넘긴 뒤 원인 확인부터 종료까지 이어진다', () => {
   press('윤서진 작성자')
   press('요청서')
   press('stage-live Compute 비용 확인 요청')
-  expect(title()).toBe('공연 팀이 처리를 마쳤다고 회신했습니다.')
+  expect(title()).toBe('공연팀이 처리를 마쳤다고 회신했습니다.')
   press('확인하고 닫기')
   press('마칩니다')
   expect(title()).toBe('이 건을 마쳤습니다.')

@@ -15,7 +15,7 @@ test('원그래프는 일곱 곳이 넘으면 나머지를 하나로 묶는다',
 
 test('원그래프의 이름을 가리키면 그곳을 알려 준다', () => {
   const onPoint = vi.fn()
-  const slices = [{ id: 'a', name: '공연 팀', value: 3 }, { id: 'b', name: '결제 팀', value: 1 }]
+  const slices = [{ id: 'a', name: '공연팀', value: 3 }, { id: 'b', name: '결제팀', value: 1 }]
   render(<Donut label="비용" slices={slices} onPoint={onPoint} />)
   expect(screen.getByText('75.0%')).toBeTruthy()
   fireEvent.focus(screen.getAllByRole('listitem')[1]!)
@@ -31,7 +31,7 @@ test('선그래프는 늘기 시작한 날과 날짜별 숫자를 함께 보여 
 })
 
 test('알림 기준을 넘은 점에만 이름이 처음부터 붙는다', () => {
-  const spot = { side: '공연 팀', rate: 0.6, share: 0.2 }
+  const spot = { side: '공연팀', rate: 0.6, share: 0.2 }
   render(
     <RuleChart
       rules={{ warning: { rate: 0.5, share: 0.1 }, caution: { rate: 0.3, share: 0.05 } }}
