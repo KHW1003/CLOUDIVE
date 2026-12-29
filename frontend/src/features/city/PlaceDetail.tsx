@@ -39,6 +39,7 @@ export function PlaceDetail({ usage, action, onClose }: Props) {
 
   const more = after / before - 1
   const dearer = priceNow / priceBefore - 1
+  const change = usage.recent / usage.average - 1
   return (
     <div className="place" aria-live="polite">
       <p className="metric">
@@ -53,6 +54,8 @@ export function PlaceDetail({ usage, action, onClose }: Props) {
             {monthDay(usage.since!)}부터 {what}이 <b>{rate(more)}</b> 늘었습니다. 단가는 그대로라,
             비싸진 것이 아니라 더 많이 쓴 것입니다.
           </>
+        ) : change < -NEAR ? (
+          `비용이 평소보다 ${rate(-change)} 줄었습니다.`
         ) : dearer > NEAR ? (
           `사용량은 그대로인데 단가가 ${rate(dearer)} 올랐습니다. 알림 기준은 넘지 않았습니다.`
         ) : more > NEAR ? (

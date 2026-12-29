@@ -87,7 +87,7 @@ export function RequestListView({ today, rows, group, onChange }: Props) {
           )
         }
       />
-      <section>
+      <section className="request-list">
         <h2>요청서 목록</h2>
         <div className="tools">
           <Seg
@@ -148,7 +148,7 @@ export function RequestListView({ today, rows, group, onChange }: Props) {
                     '-'
                   ),
               },
-              { label: '바뀐 날', mobile: 'detail', number: true, cell: (row) => monthDay(row.changedOn) },
+              { label: '바뀐 날', mobile: 'hidden', number: true, cell: (row) => monthDay(row.changedOn) },
             ]}
           />
         )}

@@ -18,6 +18,16 @@
   min-height: 40px;
   opacity: .6;
 }
+.journey select {
+  width: auto;
+  min-height: 32px;
+  padding: 0 6px;
+  border: 1px solid #55555A;
+  border-radius: 3px;
+  background: #0B0B0C;
+  color: #F5F5F6;
+  font-size: 13px;
+}
 .journey li i { margin-right: 5px; }
 .journey button:hover, .journey [aria-current], #nextScene { opacity: 1; }
 .journey [aria-current], #nextScene { font-weight: 700; color: #fff; }

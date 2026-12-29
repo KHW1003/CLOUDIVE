@@ -88,11 +88,19 @@ function AssignTeam({
   onBack,
   children,
 }: Assign & { children: ReactNode }) {
-  const recommend = (picks[0]?.confidence ?? 0) >= SURE
+  const first = picks[0]
+  const recommend = first && first.confidence >= SURE
   const [selection, setSelection] = useState('')
   const [asking, setAsking] = useState(false)
-  const chosen = team ?? (selection || (recommend ? picks[0]!.team : ''))
+  const chosen = team ?? (selection || (recommend ? first.team : ''))
+  const choosing = !team && recommend
+  const listed = choosing && picks.some((pick) => pick.team === chosen)
   const { project } = finding
+  const assignButton = (
+    <Button primary disabled={!chosen} onClick={() => setAsking(true)}>
+      {chosen ? `${teamName(chosen)}으로 지정하기` : '담당 팀으로 지정하기'}
+    </Button>
+  )
   return (
     <>
       <PageHead
@@ -101,11 +109,11 @@ function AssignTeam({
         title={
           team
             ? `${project} 비용의 담당을 ${teamName(team)}으로 정했습니다.`
-            : `비용이 ${rate(finding.rate)} 늘었지만 담당 팀을 모릅니다.`
+            : `비용이 ${rate(finding.rate)} 늘었지만 누구에게 물어볼지 모릅니다.`
         }
         sub={
           team
-            ? '작성자에게 알렸습니다. 원래 태그와 준수율은 바꾸지 않았습니다.'
+            ? '작성자에게 알렸습니다. 원래 태그와 태그가 모두 붙은 비율은 그대로입니다.'
             : '팀 태그(비용에 붙이는 팀 이름표)가 비어 있습니다. 담당 팀을 정하면 작성자가 요청서를 쓸 수 있습니다.'
         }
         figure={
@@ -115,6 +123,7 @@ function AssignTeam({
           >
             {recommend ? (
               <div className="picks" role="radiogroup" aria-label="담당 팀">
+                <span className="pick-heading" aria-hidden="true">확신도</span>
                 <span className="pick-limit" style={{ left: `${SURE * 100}%` }}>
                   <span>{SURE * 100}%</span>
                 </span>
@@ -129,13 +138,19 @@ function AssignTeam({
                       onChange={() => setSelection(pick.team)}
                     />
                     <span className="pick-team">
-                      <b>{teamName(pick.team)}</b>
+                      <span>
+                        <b>{teamName(pick.team)}</b>
+                        {choosing && index === 0 && <small>추천</small>}
+                      </span>
                       {pick.reason && <small>{pick.reason}</small>}
                     </span>
                     <span className="bar sure" aria-hidden="true">
                       <i className="fill" style={{ width: `${pick.confidence * 100}%` }} />
                     </span>
-                    <strong>{`확신도 ${(pick.confidence * 100).toFixed(1)}%`}</strong>
+                    <strong>
+                      <span className="pick-prefix">확신도 </span>
+                      {(pick.confidence * 100).toFixed(1)}%
+                    </strong>
                   </label>
                 ))}
               </div>
@@ -163,19 +178,20 @@ function AssignTeam({
             )}
             {teams && teams.length > 0 && (
               <label className="team-select">
-                다른 팀 고르기
+                전체 팀에서 고르기
                 <select
-                  value={teams.includes(chosen) ? chosen : ''}
+                  value={!listed && teams.includes(chosen) ? chosen : ''}
                   disabled={team !== null}
                   onChange={(event) => setSelection(event.target.value)}
                 >
-                  <option value="" disabled>팀을 고르십시오</option>
+                  <option value="" disabled>{choosing ? '다른 팀 고르기' : '팀을 고르십시오'}</option>
                   {teams.map((name) => (
                     <option key={name} value={name}>{teamName(name)}</option>
                   ))}
                 </select>
               </label>
             )}
+            {choosing && <div className="pick-action">{assignButton}</div>}
           </Figure>
         }
       />
@@ -184,11 +200,9 @@ function AssignTeam({
         <Decide text="이 지정은 이 건에만 쓰입니다.">
           <Button onClick={onBack}>기준일로 돌아가기</Button>
         </Decide>
-      ) : (
-        <Decide text={recommend ? '추천을 확인하고 담당 팀을 정하십시오.' : '담당 팀을 고르십시오.'}>
-          <Button primary disabled={!chosen} onClick={() => setAsking(true)}>
-            {chosen ? `${teamName(chosen)}으로 지정하기` : '담당 팀으로 지정하기'}
-          </Button>
+      ) : !recommend && (
+        <Decide text="담당 팀을 고르십시오.">
+          {assignButton}
         </Decide>
       )}
       {asking && chosen && (

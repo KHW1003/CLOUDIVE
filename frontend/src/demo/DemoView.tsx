@@ -143,6 +143,7 @@ const WHY = [
   '담당 팀을 먼저 정해야 합니다.',
   '사진 전송량이 늘었습니다.',
 ]
+const CAUSES = ['new_resource', null, 'usage_up'] as const
 
 function Home({ story, act }: Props) {
   const { day, role, status, asked, assigned } = story
@@ -159,7 +160,9 @@ function Home({ story, act }: Props) {
         const who = turns[i]
         return {
           ...finding,
-          why: WHY[i]!,
+          team: finding.team ?? assigned,
+          why: i === 1 && assigned ? '담당 팀을 정했습니다. 원인을 조사할 차례입니다.' : WHY[i]!,
+          cause: CAUSES[i]!,
           status: states[i]!,
           days: daily(
             SPOTS.filter((at) => idOf(at) === idOf(finding)),

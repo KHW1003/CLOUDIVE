@@ -134,6 +134,7 @@ export function CostsView({ query, baseDate, firstDate, days, heat, rows, limite
             name: GROUP[by],
             compare: day ? '전날' : '지난달',
             values: day ? ['이 날', '전날', '7일 전'] : ['이번 달', '지난달'],
+            change: day ? '전날 대비' : '지난달 대비',
           }}
           rows={rows}
           highlight

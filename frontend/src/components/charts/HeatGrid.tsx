@@ -110,11 +110,13 @@ export function HeatGrid({ rows, picked, onPick }: Props) {
         </span>
       </p>
       <p className="heat-now" aria-live="off">
-        {shown && (
+        {shown ? (
           <>
             <b>{shown.name}</b> {monthDayWeek(shown.day.date)} {cost(shown.day.cost)}, 평소{' '}
             {cost(shown.usual)} <b>{rateChange(shown.day.cost / shown.usual - 1)}</b>
           </>
+        ) : (
+          <span className="heat-hint">칸을 누르면 그날 비용을 봅니다.</span>
         )}
       </p>
     </div>

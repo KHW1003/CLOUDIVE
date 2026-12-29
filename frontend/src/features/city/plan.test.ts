@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { fitCity, floorOf, project } from './draw'
+import { fitCity, floorOf, project, swing, SWING } from './draw'
 import { planCity, roadsOf, type Cell } from './plan'
 import { createPatrol } from './patrol'
 
@@ -11,6 +11,16 @@ const land = planCity([
 ])
 const plots = land.blocks.flatMap((block) => block.plots)
 const key = ({ i, j }: Cell) => `${i},${j}`
+
+test('누른 건물은 지금 높이에서 평소 높이로 내려갔다가 지금 높이로 돌아온다', () => {
+  const path = Array.from({ length: SWING + 1 }, (_, ms) => swing(ms))
+  expect(path[0]).toBe(1)
+  expect(path.at(-1)).toBe(1)
+  const lowest = path.indexOf(Math.min(...path))
+  expect(path[lowest]).toBe(0)
+  expect(path.slice(0, lowest + 1)).toEqual(path.slice(0, lowest + 1).toSorted((a, b) => b - a))
+  expect(path.slice(lowest)).toEqual(path.slice(lowest).toSorted((a, b) => a - b))
+})
 
 test('건물은 한 칸에 하나씩 놓인다', () => {
   expect(plots).toHaveLength(11)

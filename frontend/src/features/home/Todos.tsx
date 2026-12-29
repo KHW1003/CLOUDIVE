@@ -15,8 +15,7 @@ export function Todos({ items }: { items: Todo[] }) {
           {left.map(({ name, count, onOpen }) => (
             <li key={name}>
               <button type="button" onClick={onOpen}>
-                <b>{count}</b>
-                {name}
+                <span>{name} <b>{count}건</b></span>
                 <Icon name="right" />
               </button>
             </li>

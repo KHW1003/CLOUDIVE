@@ -170,6 +170,23 @@ export function standUp(
     .sort((a, b) => a.center.y - b.center.y)
 }
 
+/** 건물을 눌렀을 때의 움직임(밀리초). 평소 높이로 내려가 잠깐 섰다가 지금 높이로 간다 */
+const [DOWN, HOLD, BACK] = [320, 140, 900]
+/** 누른 뒤 지난 시간으로 지금 높이에 얼마나 가까운지. 0 이면 평소 높이, 1 이면 지금 높이다 */
+export function swing(past: number) {
+  if (past < DOWN) return 1 - (past / DOWN) ** 2
+  const t = Math.max(0, Math.min(1, (past - DOWN - HOLD) / BACK))
+  return 1 - (1 - t) ** 3
+}
+export const SWING = DOWN + HOLD + BACK
+
+/** 지붕의 가운데. 이름표의 선이 닿는 자리다 */
+export const topOf = ({ id, roof }: Standing) => ({
+  id,
+  x: (roof[0].x + roof[2].x) / 2,
+  y: (roof[0].y + roof[2].y) / 2,
+})
+
 export function isInside(p: Point, shape: Point[]) {
   let inside = false
   shape.forEach((a, n) => {

@@ -15,7 +15,10 @@ import {
   project,
   readPalette,
   standUp,
+  SWING,
+  swing,
   TILT,
+  topOf,
   trace,
   type Area,
   type Building,
@@ -45,7 +48,7 @@ const PHONE = 700
 const LABEL_GAP = 12
 const GROW = 520
 
-type LabelSpot = Point & { from: Point | null }
+type LabelSpot = Point & { from: ReturnType<typeof topOf> | null }
 type Leader = { from: Point; to: Point }
 type LabelLayout = { taken: Area[]; leaders: Leader[] }
 
@@ -97,6 +100,8 @@ export function createCity(box: HTMLElement, options: Options) {
   let standing: Standing[] = []
   let values = new Map<string, Building>()
   let grow: { from: Map<string, Building>; start: number } | null = null
+  /** 눌러서 평소 높이와 지금 높이를 오가는 건물 */
+  let swinging: { id: string; start: number } | null = null
   let turn = 0
   /** 손을 뗀 뒤에 남은 빠르기와, 버튼을 눌렀을 때 돌아갈 방향 */
   let speed = 0
@@ -108,6 +113,7 @@ export function createCity(box: HTMLElement, options: Options) {
   let pointed: string | null | undefined
   let drag: { x: number; turn: number; moved: boolean; last: number; at: number; speed: number } | null = null
   let areas: Area[] = []
+  const lastEdge = new WeakMap<HTMLElement, number>()
   let marks: { id: string; left: number }[] = []
   let [frame, before, time] = [0, 0, 0]
   let [shown, closed, groundDirty] = [true, false, true]
@@ -155,7 +161,7 @@ export function createCity(box: HTMLElement, options: Options) {
     const dpr = Math.min(2, window.devicePixelRatio || 1)
     size = { width, height, dpr }
     areas = quiet()
-    // 양옆의 글과 원그래프를 비켜서 가운데에 놓는다. 한 바퀴 돌려도 겹치지 않는 크기다
+    // 옆의 글을 비켜서 가운데에 놓는다. 한 바퀴 돌려도 겹치지 않는 크기다
     // 가운데에 걸친 회전 버튼은 도시 아래에 있으므로 옆 너비로 세지 않는다
     const sides = areas.filter(({ left, right }) => right < width / 2 || left > width / 2)
     const beside = Math.max(0, ...sides.map((area) => Math.min(area.right, width - area.left)))
@@ -238,7 +244,9 @@ export function createCity(box: HTMLElement, options: Options) {
     const teamOf = (id: string) => places.find((place) => place.id === id)?.team
     const team = pointed !== undefined ? pointed : active ? teamOf(active) : undefined
     for (const block of blocks) drawBlock(stillPen, palette, block, view, block.team === team)
-    standing = standUp(blocks, values, most, view)
+    // 이름표는 움직이는 동안에도 제자리에 있게, 다 자란 높이로 자리를 정한다
+    const settled = standUp(blocks, values, most, view)
+    standing = swinging ? standUp(blocks, swung(swinging), most, view) : settled
     for (const building of standing) {
       drawBuilding(stillPen, palette, building, most, view, building.id === active)
       // 한 팀을 볼 때는 다른 팀을 흐리게 한다
@@ -247,20 +255,45 @@ export function createCity(box: HTMLElement, options: Options) {
     for (const block of blocks) {
       element('team', String(block.team))?.classList.toggle('on', block.team === team)
     }
-    placeNames(placeLabels())
+    placeNames(settled, placeLabels(settled))
     placeHits()
     wake()
     if (!moving()) paintGuard()
   }
 
-  function placeSign(sign: HTMLElement, spots: LabelSpot[], layout: LabelLayout, color?: string) {
+  /** 누른 건물만 평소와 지금 사이의 높이로 바꾼다 */
+  function swung({ id, start }: { id: string; start: number }) {
+    const place = values.get(id)
+    if (!place) return values
+    const { recent, average } = place
+    const near = swing(performance.now() - start)
+    return new Map(values).set(id, { ...place, recent: average + (recent - average) * near })
+  }
+
+  function placeSign(
+    sign: HTMLElement,
+    spots: LabelSpot[],
+    layout: LabelLayout,
+    color?: string,
+    team?: {
+      floor: ReturnType<typeof floorOf>
+      neighbors: ReturnType<typeof floorOf>[]
+      normal: Standing[]
+      others: Standing[]
+      alerts: Standing[]
+    },
+  ) {
     const { taken, leaders } = layout
     const bounds = sign.getBoundingClientRect()
     const w = Math.ceil(bounds.width)
     const h = Math.ceil(bounds.height)
     const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value))
     const first = spots[0]!
-    const candidate = ({ x, y, from }: LabelSpot) => {
+    let anchor = (building: Standing) => topOf(building)
+    const covers = (area: Area, outline: Parameters<typeof isInside>[1]) =>
+      isInside({ x: (area.left + area.right) / 2, y: (area.top + area.bottom) / 2 }, outline) ||
+      outline.some((from, n) => crosses(area, { from, to: outline[(n + 1) % outline.length]! }))
+    const candidate = ({ x, y, from }: LabelSpot, foot?: Point) => {
       const left = clamp(x - w / 2, 8, size.width - w - 8)
       const top = clamp(y - h / 2, 8, size.height - h - 8)
       const area = { left, top, right: left + w, bottom: top + h }
@@ -270,21 +303,92 @@ export function createCity(box: HTMLElement, options: Options) {
       )) return null
       const edge = { left: left - 4, top: top - 4, right: area.right + 4, bottom: area.bottom + 4 }
       if (leaders.some((line) => crosses(edge, line))) return null
-      const line = from && {
-        from,
+      if (team?.alerts.some(({ outline }) => covers(area, outline))) return null
+      const source = from ?? foot
+      const line = source && {
+        from: source,
         to: {
-          x: clamp(from.x, left, area.right),
-          y: clamp(from.y, top, area.bottom),
+          x: clamp(source.x, left, area.right),
+          y: clamp(source.y, top, area.bottom),
         },
       }
       if (line && taken.some((other) => crosses(other, line))) return null
-      return { area, line }
+      return { area, line, roof: from }
     }
 
-    let found = null
-    for (const spot of spots) {
-      found = candidate(spot)
-      if (found) break
+    const byFloor = () => {
+      if (!team) return null
+      const { floor, neighbors, others } = team
+      const front = floor[2]
+      const left = Math.max(8, floor[3].x + 2) + w / 2
+      const right = Math.min(size.width - 8, floor[1].x - 2) - w / 2
+      if (left > right) return null
+
+      // 앞 모서리가 바뀌는 동안에도 두 모서리 사이를 부드럽게 지난다
+      const pull = floor.map((p) => Math.exp((p.y - front.y) / (7 * fit.scale)))
+      const center = floor.reduce((all, p, n) => all + p.x * pull[n]!, 0) / pull.reduce((a, b) => a + b)
+      const below = clamp(center, left, right)
+      const previous = clamp(lastEdge.get(sign) ?? below, left, right)
+      const sides = new Set([left, right, previous])
+      for (let dx = 2; dx < right - left; dx += 2) {
+        if (below - dx > left) sides.add(below - dx)
+        if (below + dx < right) sides.add(below + dx)
+      }
+      const distance = (x: number) => Math.abs(x - below) + Math.abs(x - previous) * 0.75
+      const xs = [below, ...[...sides].sort((a, b) => distance(a) - distance(b))]
+      const blocked = (area: Area, room = 0) => {
+        if (others.some(({ outline }) => covers(area, outline))) return true
+        const base = {
+          left: area.left - room,
+          right: area.right + room,
+          top: area.top - Math.max(room, 6 * fit.scale),
+          bottom: area.bottom + room,
+        }
+        return neighbors.some((outline) => covers(base, outline))
+      }
+
+      // 이름표 너비 안에서 가장 앞으로 나온 가장자리에 윗변을 맞춘다
+      const edges = xs.map((x) => {
+        const at = clamp(front.x, x - w / 2, x + w / 2)
+        const side = at < front.x ? floor[3] : floor[1]
+        const t = side.x === front.x ? 0 : (at - front.x) / (side.x - front.x)
+        return { x, foot: { x: at, y: front.y + (side.y - front.y) * t } }
+      }).filter(({ foot }) => !blocked({
+        left: foot.x,
+        right: foot.x,
+        top: foot.y,
+        bottom: foot.y,
+      }))
+
+      // 이웃 땅에서도 떨어진 자리를 먼저 찾고, 없으면 이웃 땅과 가까운 자리도 쓴다
+      const tries = [h * 0.7, h * 0.35].flatMap((room) => [1, 3, 6].map((gap) => ({ gap, room })))
+      for (const gap of [1, 3, 6, 8, 10, 12, 14, 16]) tries.push({ gap, room: 0 })
+      for (const { gap, room } of tries) {
+        for (const { x, foot } of edges) {
+          const top = foot.y + gap
+          if (top < 8 || top + h > size.height - 8) continue
+          const free = candidate({ x, y: top + h / 2, from: null }, gap > 6 ? foot : undefined)
+          if (!free || blocked(free.area, room)) continue
+          if (free.line && blocked({
+            left: foot.x,
+            right: foot.x,
+            top: foot.y,
+            bottom: top,
+          })) continue
+          lastEdge.set(sign, x)
+          return free
+        }
+      }
+      return null
+    }
+
+    let found = byFloor()
+    if (!found) {
+      if (team) lastEdge.delete(sign)
+      for (const spot of spots) {
+        found = candidate(spot)
+        if (found) break
+      }
     }
     // 위쪽이 막히면 이미 놓인 이름표의 양옆과 아래까지 살펴본다
     if (!found) {
@@ -302,28 +406,81 @@ export function createCity(box: HTMLElement, options: Options) {
         ys.add(Math.min(from.y, to.y) - LABEL_GAP - h / 2)
         ys.add(Math.max(from.y, to.y) + LABEL_GAP + h / 2)
       }
-      let distance = Infinity
-      const from = spots.find((spot) => spot.from)?.from ?? null
-      for (const x of xs) {
-        for (const y of ys) {
-          const next = (x - first.x) ** 2 + (y - first.y) ** 2
-          if (next >= distance) continue
-          const free = candidate({ x, y, from })
-          if (!free) continue
-          found = free
-          distance = next
+      const nearest = (origin: Point, from: LabelSpot['from']) => {
+        if (from && taken.some((area) => crosses(area, { from, to: from }))) return null
+        let distance = Infinity
+        let best = null
+        for (const x of xs) {
+          for (const y of ys) {
+            const next = (x - origin.x) ** 2 + (y - origin.y) ** 2
+            if (next >= distance) continue
+            const free = candidate({ x, y, from })
+            if (!free) continue
+            best = free
+            distance = next
+          }
+        }
+        return best
+      }
+      found = nearest(first, spots.find((spot) => spot.from)?.from ?? null)
+
+      // 땅에 붙일 수 없으면 각 건물의 지붕에서 가까운 빈자리로 잇는다
+      if (!found && team) {
+        const step = Math.max(4, Math.floor(h / 3))
+        const fill = (points: Set<number>, length: number, span: number) => {
+          let value = 8 + span / 2
+          while (value < length - 8 - span / 2) {
+            points.add(value)
+            value += step
+          }
+        }
+        fill(xs, size.width, w)
+        fill(ys, size.height, h)
+        for (const building of team.normal) {
+          const roof = topOf(building)
+          xs.add(roof.x)
+          xs.add(roof.x - w / 2 - LABEL_GAP)
+          xs.add(roof.x + w / 2 + LABEL_GAP)
+          ys.add(building.box[0].y - h / 2 - LABEL_GAP)
+        }
+        // 지붕 가운데가 다른 이름표에 가렸으면 지붕의 모서리에서도 잇는다
+        const anchors = [
+          anchor,
+          ...([0, 3, 1, 2] as const).map((n) => (building: Standing) => ({
+            ...topOf(building),
+            x: building.roof[n].x,
+            y: building.roof[n].y,
+          })),
+        ]
+        for (const at of anchors) {
+          let distance = Infinity
+          for (const building of team.normal) {
+            const from = at(building)
+            const origin = { x: from.x, y: building.box[0].y - h / 2 - LABEL_GAP }
+            const free = nearest(origin, from)
+            if (!free) continue
+            const dx = free.area.left + w / 2 - origin.x
+            const dy = free.area.top + h / 2 - origin.y
+            const next = dx * dx + dy * dy
+            if (next >= distance) continue
+            found = free
+            distance = next
+            anchor = at
+          }
+          if (found) break
         }
       }
     }
 
     sign.style.visibility = found ? 'visible' : 'hidden'
     if (!found) return
-    const { area, line } = found
+    const { area, line, roof } = found
     taken.push(area)
     sign.style.transform = `translate(${area.left}px, ${area.top}px)`
     if (!line) return
     leaders.push(line)
-    const { from, to } = line
+    const { to } = line
+    const from = roof ? anchor(standing.find(({ id }) => id === roof.id)!) : line.from
     if (color) {
       stillPen.strokeStyle = palette.bg
       stillPen.lineWidth = 4
@@ -346,7 +503,8 @@ export function createCity(box: HTMLElement, options: Options) {
   }
 
   /** 알림이 없는 건물의 팀 팻말만 따로 놓는다 */
-  function placeNames(layout: LabelLayout) {
+  function placeNames(standing: Standing[], layout: LabelLayout) {
+    const alerts = standing.filter((item) => item.grade)
     for (const block of blocks) {
       const sign = element('team', String(block.team))
       const own = standing.filter(({ id }) => block.plots.some((plot) => plot.id === id))
@@ -357,26 +515,30 @@ export function createCity(box: HTMLElement, options: Options) {
         continue
       }
       const [w, h] = [sign.offsetWidth, sign.offsetHeight]
-      // 도는 동안 앞 모서리가 바뀔 때 팻말이 튀지 않게 두 모서리 사이를 지나간다
       const floor = floorOf(block, view)
-      const pull = floor.map((p) => Math.exp((p.y - floor[2].y) / (7 * fit.scale)))
-      const x = floor.reduce((all, p, n) => all + p.x * pull[n]!, 0) / pull.reduce((a, b) => a + b)
-      const below = { x, y: floor[2].y + 12 + h / 2, from: null }
       const above = normal
         .sort((a, b) => b.height - a.height)
-        .map(({ roof, box: top }) => {
-          const from = { x: (roof[0].x + roof[2].x) / 2, y: (roof[0].y + roof[2].y) / 2 }
-          return { x: from.x, y: Math.max(h / 2 + 8, top[0].y - 14), from }
+        .map((building) => {
+          const from = topOf(building)
+          return { x: from.x, y: Math.max(h / 2 + 8, building.box[0].y - 14), from }
         })
-      const sides = [floor[3], floor[1]].map((p) => ({ x: p.x, y: p.y + 10 + h / 2, from: null }))
-      const clearOfBuildings = (at: Point) => ![-w / 2, 0, w / 2].some((dx) =>
-        standing.some((item) => !own.includes(item) && isInside({ x: at.x + dx, y: at.y }, item.outline)),
+      const clearOf = (buildings: Standing[]) => (at: Point) => ![-w / 2, 0, w / 2].some((dx) =>
+        buildings.some((item) => isInside({ x: at.x + dx, y: at.y }, item.outline)),
       )
       const higher = above.map((spot) => ({ ...spot, y: spot.y - h - LABEL_GAP }))
-      const spots = normal.length < own.length
-        ? [...above, ...higher]
-        : [...[below].filter(clearOfBuildings), ...above, ...sides.filter(clearOfBuildings), ...higher]
-      placeSign(sign, spots, layout)
+      // 땅 가장자리가 먼저다. 땅이 앞 건물에 가렸으면 경고 건물을 비켜서 지붕 위에 놓는다
+      const others = standing.filter((item) => !own.includes(item))
+      const roofs = [...above, ...higher]
+      const beside = roofs
+        .flatMap((spot) => [0, w / 2, -w / 2].map((dx) => ({ ...spot, x: spot.x + dx })))
+        .filter(clearOf(alerts))
+      placeSign(sign, [...beside, ...roofs], layout, undefined, {
+        floor,
+        neighbors: blocks.filter((other) => other !== block).map((other) => floorOf(other, view)),
+        normal,
+        others,
+        alerts,
+      })
     }
   }
 
@@ -393,15 +555,15 @@ export function createCity(box: HTMLElement, options: Options) {
   }
 
   /** 알림 이름표를 먼저 놓고 지붕과 연결선의 자리를 비워 둔다 */
-  function placeLabels(): LabelLayout {
+  function placeLabels(standing: Standing[]): LabelLayout {
     const found = standing
       .filter((building) => building.grade)
       .sort((a, b) => a.roof[0].y - b.roof[0].y)
-      .map(({ id, roof, grade }) => ({
-        id,
-        grade,
-        top: roof[0].y,
-        from: { x: (roof[0].x + roof[2].x) / 2, y: (roof[0].y + roof[2].y) / 2 },
+      .map((building) => ({
+        id: building.id,
+        grade: building.grade,
+        top: building.roof[0].y,
+        from: topOf(building),
       }))
     const layout: LabelLayout = {
       taken: [...areas],
@@ -477,9 +639,9 @@ export function createCity(box: HTMLElement, options: Options) {
     }
   }
 
-  function drawMark({ roof }: Standing, opacity: number) {
-    const x = (roof[0].x + roof[2].x) / 2
-    const y = (roof[0].y + roof[2].y) / 2 - 20 * Math.max(0.8, fit.scale)
+  function drawMark(building: Standing, opacity: number) {
+    const { x, y: top } = topOf(building)
+    const y = top - 20 * Math.max(0.8, fit.scale)
     livePen.save()
     livePen.globalAlpha = opacity
     livePen.fillStyle = palette.ink
@@ -520,9 +682,11 @@ export function createCity(box: HTMLElement, options: Options) {
       )
       if (t === 1) grow = null
     }
+    const swung = swinging !== null
+    if (swinging && performance.now() - swinging.start > SWING) swinging = null
     const turning = aim !== null || speed !== 0
     if (turning) spin(seconds)
-    if (growing || turning) paint()
+    if (growing || swung || turning) paint()
     if (moving() && patrol) {
       const done = patrol.tick(seconds)
       const calm = done && !places.find((place) => place.id === done.id)?.grade
@@ -570,7 +734,7 @@ export function createCity(box: HTMLElement, options: Options) {
   /** 움직일 것이 있을 때만 다음 장을 그린다 */
   function wake() {
     if (frame || closed || !shown || document.hidden || !size.width) return
-    if (!grow && aim === null && speed === 0 && !(moving() && model)) {
+    if (!grow && !swinging && aim === null && speed === 0 && !(moving() && model)) {
       before = 0
       return
     }
@@ -691,6 +855,7 @@ export function createCity(box: HTMLElement, options: Options) {
       const first = places.length === 0
       places = next
       most = tallest
+      swinging = null
       for (const place of places) {
         if (!place.grade) continue
         const heading = element('label', place.id)?.querySelector('b')
@@ -703,6 +868,8 @@ export function createCity(box: HTMLElement, options: Options) {
     },
     pick(id: string | null) {
       picked = id
+      // 도시가 자라는 중이면 이미 평소 높이에서 올라오고 있다
+      if (id && moving() && !grow) swinging = { id, start: performance.now() }
       if (id && moving()) patrol?.call(id)
       else if (!moving()) patrol?.stand(id ?? undefined)
       paint()

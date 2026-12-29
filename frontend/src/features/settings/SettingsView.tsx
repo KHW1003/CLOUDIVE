@@ -85,7 +85,7 @@ function CommonSettings({ saved, changes, spots, counts, onEdit, onSave, persona
     spot.rate >= rules[grade].rate && spot.share >= rules[grade].share
 
   /** 숫자를 넣는 칸 하나 */
-  const number = (key: Exclude<keyof Settings, 'bundle' | 'hour'>, unit: string) => {
+  const number = (key: Exclude<keyof Settings, 'bundle' | 'hour'>, unit?: string) => {
     const value = now[key]
     return (
       <label className="number-box">
@@ -95,6 +95,7 @@ function CommonSettings({ saved, changes, spots, counts, onEdit, onSave, persona
           placeholder={key === 'limit' ? '정하지 않음' : undefined}
           aria-label={SETTING_NAME[key]}
           aria-invalid={key in problems || undefined}
+          aria-describedby={problems[key] ? `setting-error-${key}` : undefined}
           value={value === null || Number.isNaN(value) ? '' : value}
           onChange={({ target }) =>
             edit({
@@ -107,14 +108,12 @@ function CommonSettings({ saved, changes, spots, counts, onEdit, onSave, persona
       </label>
     )
   }
-  const problem = (...keys: (keyof Settings)[]) =>
-    keys
-      .filter((key) => problems[key])
-      .map((key) => (
-        <p key={key} className="field-error" role="alert">
-          {SETTING_NAME[key]}: {problems[key]}
-        </p>
-      ))
+  const problem = (key: keyof Settings) =>
+    problems[key] && (
+      <p id={`setting-error-${key}`} className="field-error" role="alert">
+        {SETTING_NAME[key]}: {problems[key]}
+      </p>
+    )
   const save = (settings: Settings) => {
     edit(settings)
     onSave(settings)
@@ -126,7 +125,7 @@ function CommonSettings({ saved, changes, spots, counts, onEdit, onSave, persona
         title="비용이 얼마나 늘면 알릴지 정합니다."
         sub="저장하면 다음 탐지와 다음 요청서부터 씁니다."
       />
-      <div className="split even">
+      <div className="split even settings-layout">
         <div>
           <section>
             <h2>알림 기준</h2>
@@ -141,70 +140,43 @@ function CommonSettings({ saved, changes, spots, counts, onEdit, onSave, persona
               <tbody>
                 <tr>
                   <th scope="row">경고</th>
-                  <td>{number('warningRate', '%')}</td>
-                  <td>{number('warningShare', '%')}</td>
+                  <td>
+                    {number('warningRate', '%')}
+                    {problem('warningRate')}
+                  </td>
+                  <td>
+                    {number('warningShare', '%')}
+                    {problem('warningShare')}
+                  </td>
                 </tr>
                 <tr>
                   <th scope="row">주의</th>
-                  <td>{number('cautionRate', '%')}</td>
-                  <td>{number('cautionShare', '%')}</td>
+                  <td>
+                    {number('cautionRate', '%')}
+                    {problem('cautionRate')}
+                  </td>
+                  <td>
+                    {number('cautionShare', '%')}
+                    {problem('cautionShare')}
+                  </td>
                 </tr>
               </tbody>
             </table>
-            {problem('warningRate', 'warningShare', 'cautionRate', 'cautionShare')}
             <div className="setting">
               <span>
-                비용 한도
+                {SETTING_NAME.limit}
                 <small>늘어난 비용이 이보다 적으면 알리지 않습니다.</small>
               </span>
-              {number('limit', '이상')}
+              {number('limit')}
             </div>
             {problem('limit')}
-          </section>
-          <section>
-            <h2>알리는 방법</h2>
-            <div className="setting">
-              <span>알림 시각</span>
-              <select
-                aria-label={SETTING_NAME.hour}
-                value={now.hour}
-                onChange={(event) => edit({ ...now, hour: Number(event.target.value) })}
-              >
-                {Array.from({ length: 24 }, (_, hour) => (
-                  <option key={hour} value={hour}>
-                    {hourText(hour)}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div className="setting">
-              <span>주의는 하루 한 번 묶어서 알리기</span>
-              <Seg
-                label={SETTING_NAME.bundle}
-                value={now.bundle ? 'on' : 'off'}
-                onChange={(value) => edit({ ...now, bundle: value === 'on' })}
-                options={[
-                  { value: 'on', label: '켬' },
-                  { value: 'off', label: '끔' },
-                ]}
-              />
-            </div>
-            <div className="setting">
-              <span>열지 않은 경고를 다시 알리는 간격</span>
-              {number('remindDays', '일')}
-            </div>
-            {problem('remindDays')}
-            <div className="setting">
-              <span>요청서의 회신 기한</span>
-              {number('dueDays', '일')}
-            </div>
-            {problem('dueDays')}
           </section>
         </div>
         <div className="stay">
           <Figure title="이 기준이면 무엇을 알리나" note="점은 오늘 비용이 늘어난 곳입니다.">
             <RuleChart
               rules={rules}
+              axisNames={{ rate: '증가율', share: '전체 증가액 중 비중' }}
               spots={spots.map((spot) => ({
                 ...spot,
                 grade: over(spot, 'warning') ? 'warning' : over(spot, 'caution') ? 'caution' : null,
@@ -242,6 +214,45 @@ function CommonSettings({ saved, changes, spots, counts, onEdit, onSave, persona
             </tbody>
           </table>
         </div>
+        <section>
+          <h2>알리는 방법</h2>
+          <div className="setting">
+            <span>알림 시각</span>
+            <select
+              aria-label={SETTING_NAME.hour}
+              value={now.hour}
+              onChange={(event) => edit({ ...now, hour: Number(event.target.value) })}
+            >
+              {Array.from({ length: 24 }, (_, hour) => (
+                <option key={hour} value={hour}>
+                  {hourText(hour)}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="setting">
+            <span>주의는 하루 한 번 묶어서 알리기</span>
+            <Seg
+              label={SETTING_NAME.bundle}
+              value={now.bundle ? 'on' : 'off'}
+              onChange={(value) => edit({ ...now, bundle: value === 'on' })}
+              options={[
+                { value: 'on', label: '켬' },
+                { value: 'off', label: '끔' },
+              ]}
+            />
+          </div>
+          <div className="setting">
+            <span>열지 않은 경고를 다시 알리는 간격</span>
+            {number('remindDays', '일')}
+          </div>
+          {problem('remindDays')}
+          <div className="setting">
+            <span>요청서의 회신 기한</span>
+            {number('dueDays', '일')}
+          </div>
+          {problem('dueDays')}
+        </section>
       </div>
       <div className="split even">
         <section>

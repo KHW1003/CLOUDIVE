@@ -13,18 +13,24 @@ type Props = {
 export function LoginView({ pending, error, onLogin }: Props) {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
-  const [missing, setMissing] = useState('')
+  const [submitted, setSubmitted] = useState(false)
   const submit = (event: FormEvent) => {
     event.preventDefault()
-    const text = !email.trim()
-      ? '이메일을 적어 주십시오.'
-      : !password
-        ? '비밀번호를 적어 주십시오.'
-        : ''
-    setMissing(text)
-    if (!text) onLogin(email.trim(), password)
+    setSubmitted(true)
+    if (email.trim() && password) onLogin(email.trim(), password)
   }
-  const problem = missing || error
+  const emailMissing = submitted && !email.trim()
+  const passwordMissing = submitted && !password
+  const serverError = !emailMissing && !passwordMissing && !!error
+  const emailInvalid = emailMissing || serverError
+  const passwordInvalid = passwordMissing || serverError
+  const problem = emailMissing && passwordMissing
+    ? '이메일과 비밀번호를 적어 주십시오.'
+    : emailMissing
+      ? '이메일을 적어 주십시오.'
+      : passwordMissing
+        ? '비밀번호를 적어 주십시오.'
+        : error
   return (
     <main className="login-page">
       <div>
@@ -48,7 +54,8 @@ export function LoginView({ pending, error, onLogin }: Props) {
             type="email"
             autoComplete="username"
             value={email}
-            aria-invalid={(problem && !password) || undefined}
+            aria-invalid={emailInvalid || undefined}
+            aria-describedby={emailInvalid ? 'login-error' : undefined}
             onChange={(event) => setEmail(event.target.value)}
           />
         </label>
@@ -58,11 +65,13 @@ export function LoginView({ pending, error, onLogin }: Props) {
             type="password"
             autoComplete="current-password"
             value={password}
+            aria-invalid={passwordInvalid || undefined}
+            aria-describedby={passwordInvalid ? 'login-error' : undefined}
             onChange={(event) => setPassword(event.target.value)}
           />
         </label>
         {problem && (
-          <p className="field-error" role="alert">
+          <p id="login-error" className="field-error" role="alert">
             {problem}
           </p>
         )}

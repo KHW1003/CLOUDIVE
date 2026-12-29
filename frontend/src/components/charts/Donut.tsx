@@ -15,6 +15,8 @@ export type Slice = {
 type Props = {
   label: string
   slices: Slice[]
+  changeLabel?: '평소 대비' | '지난달 대비'
+  splitLegend?: boolean
   /** 가리킨 조각. 벗어나면 undefined */
   onPoint?: (id: string | undefined) => void
 }
@@ -116,12 +118,20 @@ function DonutName({ name, caption, share }: { name: string; caption: string; sh
   )
 }
 
-export function Donut({ label, slices: all, onPoint }: Props) {
+export function Donut({ label, slices: all, changeLabel = '평소 대비', splitLegend, onPoint }: Props) {
   const [at, setAt] = useState<string>()
   const slices = fold(all)
   const total = slices.reduce((sum, slice) => sum + slice.value, 0)
   const most = slices.reduce((a, b) => (b.value > a.value ? b : a))
   const shown = slices.find((slice) => slice.id === at) ?? most
+  const hasChange = slices.some(({ change }) => change !== undefined)
+  const headings = (
+    <>
+      <span>비용</span>
+      <span>비중</span>
+      {hasChange && <span>{changeLabel}</span>}
+    </>
+  )
   const point = (id?: string) => () => {
     setAt(id)
     onPoint?.(id)
@@ -148,7 +158,9 @@ export function Donut({ label, slices: all, onPoint }: Props) {
           share={rate(shown.value / total)}
         />
       </svg>
-      <ul aria-label={label}>
+      <ul aria-label={label} className={splitLegend ? 'split-legend' : 'single-legend'}>
+        <li className="donut-head" role="presentation">{headings}</li>
+        {splitLegend && <li className="donut-head" aria-hidden="true">{headings}</li>}
         {slices.map(({ id, name, value, change, grade }, n) => (
           <li
             key={id}
