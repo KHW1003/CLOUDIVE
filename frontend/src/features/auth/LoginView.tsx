@@ -1,5 +1,5 @@
 /** S-01 로그인. 왼쪽에 무슨 서비스인지, 오른쪽에 입력 칸 */
-import { useState, type FormEvent } from 'react'
+import { useState, type FormEvent, type ReactNode } from 'react'
 import { Button } from '@/components/Button'
 import { Brand } from '@/components/Icon'
 
@@ -8,9 +8,11 @@ type Props = {
   /** 서버가 돌려준 문구. 비밀번호가 틀렸거나 잠겼을 때 */
   error?: string
   onLogin: (email: string, password: string) => void
+  /** 로그인 버튼 아래에 더 보여 줄 것 */
+  children?: ReactNode
 }
 
-export function LoginView({ pending, error, onLogin }: Props) {
+export function LoginView({ pending, error, onLogin, children }: Props) {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [submitted, setSubmitted] = useState(false)
@@ -78,6 +80,7 @@ export function LoginView({ pending, error, onLogin }: Props) {
         <Button primary type="submit" pending={pending}>
           로그인
         </Button>
+        {children}
       </form>
     </main>
   )
