@@ -5,7 +5,7 @@ export type Column<Row> = {
   /** 숫자는 오른쪽에 맞춘다 */
   number?: boolean
   /** 휴대폰에서 첫 줄에 둘 값과 둘째 줄에 이어 적을 값 */
-  mobile?: 'grade' | 'name' | 'result' | 'value' | 'detail' | 'labeled'
+  mobile?: 'grade' | 'name' | 'result' | 'value' | 'detail' | 'labeled' | 'hidden'
   cell: (row: Row) => ReactNode
 }
 

@@ -40,8 +40,8 @@ function List({ title, items }: { title: string; items: Notice[] }) {
                 <Icon name={LOOK[item.kind]} />
               </span>
               <span>
-                <b>{item.text}</b>
-                <small>{item.about}</small>
+                <b>{item.about}</b>
+                <small>{item.text}</small>
               </span>
               <time dateTime={item.date}>{monthDay(item.date)}</time>
               <Icon name="right" />

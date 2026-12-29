@@ -31,7 +31,7 @@ export const SETTING_NAME: Record<keyof Settings, string> = {
   warningShare: '경고 비중',
   cautionRate: '주의 증가율',
   cautionShare: '주의 비중',
-  limit: '비용 한도',
+  limit: '최소 증가액',
   bundle: '주의 묶어 알리기',
   hour: '알림 시각',
   remindDays: '다시 알리는 간격',

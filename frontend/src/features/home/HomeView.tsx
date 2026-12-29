@@ -6,12 +6,15 @@ import { GradeLabel } from '@/components/Labels'
 import { Figure } from '@/components/PageHead'
 import { CASE_STATUS, type CaseStatus } from '@/lib/codes'
 import { teamName, type DayCost, type Finding } from '@/lib/cost'
+import { fixOf, type Cause } from '@/lib/fixes'
 import { cost, costChange, rate } from '@/lib/format'
 import { withTo } from '@/lib/particle'
 
 export type HomeItem = Finding & {
   /** 왜 먼저 볼 비용인지 한 문장 */
   why: string
+  /** 조사에서 찾은 원인. 조사하지 않았거나 판단을 보류하면 null */
+  cause: Cause | null
   status: CaseStatus
   /** 최근 14일의 하루 비용 */
   days: DayCost[]
@@ -62,6 +65,7 @@ export function HomeView({ items, spots, rules, action, city }: Props) {
             {items.map((item) => (
               <li key={`${item.project}/${item.service}`}>
                 <Item item={item} />
+                <Fix item={item} />
               </li>
             ))}
           </ol>
@@ -77,6 +81,30 @@ export function HomeView({ items, spots, rules, action, city }: Props) {
   )
 }
 
+/** 누르면 펼쳐지는 해결 방법 */
+function Fix({ item }: { item: HomeItem }) {
+  const { kind, steps } = fixOf(item.team, item.cause)
+  return (
+    <details className="fix">
+      <summary>
+        <span className="sr-only">
+          {item.project} {item.service}{' '}
+        </span>
+        해결 방법
+      </summary>
+      <p>
+        <b>{kind}</b>
+      </p>
+      <ol>
+        {steps.map((step) => (
+          <li key={step}>{step}</li>
+        ))}
+      </ol>
+      <p className="note">유형마다 미리 정한 방법입니다. 담당 팀이 확인한 뒤에 적용합니다.</p>
+    </details>
+  )
+}
+
 function Item({ item }: { item: HomeItem }) {
   const inside = (
     <>
@@ -84,6 +112,7 @@ function Item({ item }: { item: HomeItem }) {
         <GradeLabel grade={item.grade} />
         <b>
           {item.project} {item.service}
+          {item.onOpen && <span aria-hidden="true">&nbsp;→</span>}
         </b>
         <small>{teamName(item.team)}</small>
       </span>
@@ -98,7 +127,6 @@ function Item({ item }: { item: HomeItem }) {
   return item.onOpen ? (
     <button type="button" className="item" onClick={item.onOpen}>
       {inside}
-      <span className="item-arrow" aria-hidden="true">→</span>
     </button>
   ) : (
     <div className="item">{inside}</div>

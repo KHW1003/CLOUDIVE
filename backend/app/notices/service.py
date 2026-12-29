@@ -108,7 +108,7 @@ def _request_messages(kind: NoticeKind, author: str, team: str, due: date) -> di
             (Role.RECEIVER, Role.APPROVER), "요청서가 취소되었습니다. 이유를 확인해 주십시오."
         ),
         NoticeKind.OVERDUE: dict.fromkeys(
-            (Role.RECEIVER, Role.WRITER), "처리 기한이 지난 요청서가 있습니다."
+            (Role.RECEIVER, Role.WRITER), "회신 기한이 지난 요청서가 있습니다."
         ),
     }[kind]
 

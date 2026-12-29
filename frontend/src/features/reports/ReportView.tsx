@@ -64,7 +64,7 @@ export function ReportView({ month, months, onMonth, madeOn, days, summary, rows
               now={{ name: `${month}월`, value: total(0) }}
             />
           </Figure>
-          <div>
+          <div className="report-summary">
             <p className="lead">{summary}</p>
             <p className="note">AI가 쓴 요약입니다. 숫자는 보고서의 값과 같은지 확인했습니다.</p>
           </div>
@@ -73,6 +73,7 @@ export function ReportView({ month, months, onMonth, madeOn, days, summary, rows
           <Figure title={`${month}월 비용을 어디에 썼나`}>
             <Donut
               label="팀별 비용"
+              changeLabel="지난달 대비"
               slices={rows.map(({ name, values }) => ({
                 id: name,
                 name,
@@ -90,8 +91,14 @@ export function ReportView({ month, months, onMonth, madeOn, days, summary, rows
           <CompareTable
             labels={{
               name: '팀',
-              compare: `지난달(${before}월)`,
+              compare: (
+                <>
+                  <span className="report-month-context">지난달(</span>
+                  {before}월<span className="report-month-context">)</span>
+                </>
+              ),
               values: [`${month}월`, `${before}월`],
+              change: '지난달 대비',
             }}
             rows={rows}
           />

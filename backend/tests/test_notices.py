@@ -121,7 +121,7 @@ def sent(db: Session) -> dict[str, str]:
             "canceled",
             dict.fromkeys(("이담당", "박승인"), "요청서가 취소되었습니다. 이유를 확인해 주십시오."),
         ),
-        ("overdue", dict.fromkeys(("이담당", "김작성"), "처리 기한이 지난 요청서가 있습니다.")),
+        ("overdue", dict.fromkeys(("이담당", "김작성"), "회신 기한이 지난 요청서가 있습니다.")),
     ],
 )
 def test_only_the_right_people(db: Session, case: Case, kind: str, expected: dict) -> None:

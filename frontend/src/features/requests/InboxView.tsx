@@ -2,8 +2,9 @@
 import { useState } from 'react'
 import { Button } from '@/components/Button'
 import { ConfirmDialog } from '@/components/Dialog'
-import { PageHead } from '@/components/PageHead'
-import { showToast } from '@/components/toastStore'
+import { TwoBars } from '@/components/charts/TwoBars'
+import { Figure, PageHead } from '@/components/PageHead'
+import { hideToast, showToast } from '@/components/toastStore'
 import type { CaseStatus } from '@/lib/codes'
 import { Letter, type ActionRequest, type HistoryItem, type People } from './parts'
 import { ReasonBox } from './ReasonBox'
@@ -18,15 +19,20 @@ type Props = {
   onUnable: (reason: string) => void
 }
 
+function focusReason(element: HTMLDivElement | null) {
+  element?.querySelector('textarea')?.focus()
+}
+
 export function InboxView({ request, status, people, onStart, onDone, onUnable }: Props) {
   const [answer, setAnswer] = useState('')
+  const [reasonOpen, setReasonOpen] = useState(false)
   const [missed, setMissed] = useState(0)
   /** 보내기 전에 한 번 더 묻는 회신 */
   const [sending, setSending] = useState<'done' | 'unable' | null>(null)
   const heads: Partial<Record<CaseStatus, [title: string, sub: string]>> = {
     delivered: [
       '새 조치 요청서가 도착했습니다.',
-      '한 일을 적어 회신하거나, 처리할 수 없으면 이유를 적어 주십시오.',
+      '내용을 보고 처리를 시작하거나, 처리할 수 없으면 이유를 적어 주십시오.',
     ],
     in_progress: [
       '처리하고 있는 요청서입니다.',
@@ -48,17 +54,42 @@ export function InboxView({ request, status, people, onStart, onDone, onUnable }
     setMissed(missed + 1)
     showToast(message)
   }
-  const refuse = (
-    <Button onClick={send('unable', '처리할 수 없는 이유를 적어 주십시오.')}>
-      처리 불가로 회신
-    </Button>
+  const arrived = status === 'delivered'
+  const working = arrived || status === 'in_progress'
+  const start = () => {
+    // 쓰다 만 불가 이유가 한 일로 보내지지 않게 비운다
+    setAnswer('')
+    setReasonOpen(false)
+    setMissed(0)
+    hideToast()
+    onStart()
+  }
+  const unable = () => {
+    if (arrived && !reasonOpen) {
+      setReasonOpen(true)
+      return
+    }
+    send('unable', '처리할 수 없는 이유를 적어 주십시오.')()
+  }
+  const reasonBox = (
+    <ReasonBox
+      label={arrived ? '처리할 수 없을 때만 이유를 적습니다.' : '한 일이나 처리할 수 없는 이유'}
+      rows={4}
+      placeholder={
+        arrived
+          ? '예: 다른 팀이 관리하는 서버입니다.'
+          : '예: 밤에는 서버 17대를 끄도록 예약했습니다.'
+      }
+      value={answer}
+      onChange={setAnswer}
+      missed={missed}
+    />
   )
-  const working = status === 'delivered' || status === 'in_progress'
 
   return (
     <>
       <PageHead title={head[0]} sub={head[1]} />
-      <div className={working ? 'inbox-reply' : undefined}>
+      <div className={arrived ? 'inbox-reply delivered' : working ? 'inbox-reply' : undefined}>
         <Letter
           request={request}
           status={status}
@@ -68,25 +99,41 @@ export function InboxView({ request, status, people, onStart, onDone, onUnable }
         />
         {working && (
           <section className="answer">
-            <h2>회신 쓰기</h2>
-            <ReasonBox
-              label="한 일이나 처리할 수 없는 이유"
-              rows={4}
-              placeholder="예: 밤에는 서버 17대를 끄도록 예약했습니다."
-              value={answer}
-              onChange={setAnswer}
-              missed={missed}
-            />
+            <h2>{arrived ? '처리할 수 있습니까?' : '회신 쓰기'}</h2>
+            {!arrived && reasonBox}
             <div className="acts">
-              {status === 'delivered' && (
-                <Button onClick={onStart}>처리 시작하기</Button>
-              )}
-              {refuse}
-              <Button primary onClick={send('done', '한 일을 적어 주십시오.')}>
-                회신 보내기
+              <Button aria-expanded={arrived ? reasonOpen : undefined} onClick={unable}>
+                처리 불가로 회신
               </Button>
+              {arrived ? (
+                <Button primary onClick={start}>
+                  처리 시작하기
+                </Button>
+              ) : (
+                <Button primary onClick={send('done', '한 일을 적어 주십시오.')}>
+                  회신 보내기
+                </Button>
+              )}
             </div>
+            {arrived && reasonOpen && (
+              <div className="unable-reason" ref={focusReason}>
+                {reasonBox}
+              </div>
+            )}
           </section>
+        )}
+        {arrived && (
+          <Figure title="평소와 견준 비용">
+            <TwoBars
+              label={`${request.project} ${request.service} 비용`}
+              before={{ name: '지난 4주 평균', value: request.average }}
+              now={{ name: '최근 7일', value: request.recent }}
+              grade={request.grade}
+            />
+            <p className="inbox-cause">
+              <span className="by">AI 추정</span> {request.cause}
+            </p>
+          </Figure>
         )}
       </div>
       {sending && (

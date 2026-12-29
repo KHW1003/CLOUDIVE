@@ -31,9 +31,10 @@ export function TeamHomeView({ team, baseDate, week, days, slices, todos }: Prop
             <DayLine days={days} usual={week.average / 7} />
           </Figure>
         }
-      />
-      <div className="split even team-home">
+      >
         <Todos items={todos} />
+      </PageHead>
+      <div className="team-home">
         <Figure title="최근 7일 비용을 어디에 썼나">
           <Donut label="프로젝트와 서비스별 비용" slices={slices} />
         </Figure>

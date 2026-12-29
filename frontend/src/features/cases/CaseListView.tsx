@@ -1,4 +1,5 @@
 /** S-04 건 목록. 경고 먼저, 같은 등급이면 많이 늘어난 것부터 */
+import { useId, useState } from 'react'
 import { DataTable } from '@/components/DataTable'
 import { RowLink, Search, Seg, Select } from '@/components/Filters'
 import { GradeLabel } from '@/components/Labels'
@@ -50,8 +51,12 @@ type Props = {
 }
 
 export function CaseListView({ query, onChange, rows, open, teams, onDownload }: Props) {
+  const [filtersOpen, setFiltersOpen] = useState(false)
+  const filtersId = useId()
   const set = (part: Partial<CaseQuery>) => onChange({ ...query, ...part })
-  const filtered = Boolean(query.look || query.status || query.team || query.text)
+  const filterCount = [query.look, query.status, query.team, query.text].filter(Boolean).length
+  const filtered = filterCount > 0
+  const stateLabel = { open: '끝나지 않은 건', closed: '끝난 건', all: '전체' }[query.state]
   return (
     <>
       <PageHead
@@ -77,9 +82,19 @@ export function CaseListView({ query, onChange, rows, open, teams, onDownload }:
           )
         }
       />
-      <section>
+      <section className="case-list">
         <h2>건 목록</h2>
-        <div className="tools">
+        <button
+          type="button"
+          className="case-filter-toggle"
+          aria-expanded={filtersOpen}
+          aria-controls={filtersId}
+          onClick={() => setFiltersOpen((value) => !value)}
+        >
+          <span>{stateLabel}</span>
+          <b>필터{filterCount > 0 && ` ${filterCount}`}</b>
+        </button>
+        <div className="tools" id={filtersId}>
           <Seg
             label="끝났는지"
             value={query.state}
@@ -131,7 +146,15 @@ export function CaseListView({ query, onChange, rows, open, teams, onDownload }:
         </div>
         {rows.length === 0 ? (
           <div className="none">
-            <p>{filtered ? '조건에 맞는 건이 없습니다.' : '끝나지 않은 건이 없습니다.'}</p>
+            <p>
+              {filtered
+                ? '조건에 맞는 건이 없습니다.'
+                : {
+                    open: '끝나지 않은 건이 없습니다.',
+                    closed: '끝난 건이 없습니다.',
+                    all: '건이 없습니다.',
+                  }[query.state]}
+            </p>
             {filtered && (
               <button
                 type="button"
@@ -178,7 +201,9 @@ export function CaseListView({ query, onChange, rows, open, teams, onDownload }:
                   row.kind === 'idle' ? (
                     <span className="two-lines idle-cost">
                       <span>-</span>
-                      <small>7일 동안 {cost(row.recent)}</small>
+                      <small>
+                        <span>7일 동안</span> <span>{cost(row.recent)}</span>
+                      </small>
                     </span>
                   ) : (
                     <span className="two-lines mobile-split">
