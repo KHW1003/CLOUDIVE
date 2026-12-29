@@ -47,5 +47,6 @@ _private/
 *.pickle
 
 # 자동으로 만드는 파일
+samples/stage-duck/
 .ruff_cache/
 frontend/openapi.json
