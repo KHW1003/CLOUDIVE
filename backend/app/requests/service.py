@@ -9,6 +9,7 @@ from app.cases.models import Case
 from app.common.codes import EventType
 from app.common.errors import ApiError
 from app.common.stub import not_ready
+from app.requests.models import CaseEvent
 
 
 def change_status(
@@ -40,5 +41,13 @@ def add_event(
     actor: User | None = None,
     reason: str | None = None,
 ) -> None:
-    """상태가 바뀌지 않는 일(찾음, 등급이 오름)을 이력에 남긴다."""
-    not_ready("채은", "add_event")
+    """상태가 바뀌지 않는 일(찾음, 등급이 오름)을 이력에 남긴다. commit 은 하지 않는다."""
+    db.add(
+        CaseEvent(
+            case_id=case_id,
+            event_type=event_type,
+            base_date=base_date,
+            actor_id=actor.id if actor else None,
+            reason=reason,
+        )
+    )
