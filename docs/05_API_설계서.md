@@ -423,6 +423,26 @@
 | `GET /api/reports/{month}` | `months`(고를 수 있는 달, 새로운 것부터) `made_on` `daily`(그달의 하루 비용) `teams`(`cost`, 지난달 `previous`) `tag_by_cost` `summary`(`text`, `made_at`) |
 | `POST /api/settings/preview` | `{"current": {"warning": 2, "caution": 3}, "next": {"warning": 1, "caution": 4}}` |
 
+### 4.11 `GET /api/data/status`
+
+```json
+{
+  "data_kind": "synthetic", "first_date": "2026-06-21", "last_date": "2026-12-17", "base_date": "2026-11-20",
+  "load": {"raw_rows": 42862, "mart_rows": 5224, "finished_at": "2026-12-29T00:12:00Z", "failed_at": null},
+  "checks": [
+    {"source": "raw", "check_code": "unreadable", "item_count": 3, "action": "excluded"}
+  ],
+  "totals": {"raw": 5000, "mart": 5020, "difference": 20},
+  "detection": {"base_date": "2026-11-20", "status": "done", "found": 3, "no_team": 1}
+}
+```
+
+- `load`와 `checks`는 마지막으로 성공한 적재의 것이다. 그 뒤에 실패한 적재가 있으면 `failed_at`에 시각이 있고, 데이터는 그대로다.
+- `raw_rows`와 `mart_rows`는 넣은 줄 수다. 읽은 줄 수는 여기에 `excluded`의 `item_count`를 더한 것이다.
+- `totals`는 기준일까지의 합계다. `source`가 `both`인 `cost_mismatch`는 맞지 않는 조합의 수다.
+- `found`는 그날 새로 찾은 건, `no_team`은 그 가운데 담당 팀을 모르는 건이다. 미리 계산한 날(`backfill`)은 건을 만들지 않으므로 둘 다 `null`이다.
+- 적재 전이면 404(`not_found`)와 "적재한 데이터가 없습니다."를 준다.
+
 ## 5. 팀원끼리 부르는 함수
 
 DB 설계서 6.3의 함수다. **아래 이름과 입력을 먼저 맞추면, 안쪽이 완성되지 않아도 서로 기다리지 않는다.** 먼저 정해진 값을 돌려주는 빈 함수를 올리고 나중에 채운다.

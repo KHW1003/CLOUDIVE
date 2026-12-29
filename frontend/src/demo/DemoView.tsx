@@ -208,7 +208,7 @@ function Data({ story, act }: Props) {
       baseDate={story.day}
       found={found.length}
       noTeam={found.filter((finding) => !finding.team).length}
-      checks={CHECKS}
+      files={[{ title: '데이터 점검', checks: CHECKS }]}
       city={(headline) => <City story={story} act={act} headline={headline} />}
       onNextDay={
         story.day < FOUND_DAY
