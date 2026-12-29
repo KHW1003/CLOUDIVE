@@ -42,11 +42,13 @@ def find_last_detection(db: Session) -> DetectionRun | None:
     return db.scalar(select(DetectionRun).order_by(DetectionRun.id.desc()).limit(1))
 
 
-def count_found(db: Session, day: date) -> tuple[int, int]:
-    """그날 새로 찾은 건과, 그 가운데 담당 팀을 모르는 건."""
+def count_found(db: Session, day: date) -> tuple[int, int, int]:
+    """그날 새로 찾은 건, 그 가운데 담당 팀을 모르는 건, 전에 찾았는데 그날 경고가 된 건."""
     row = db.execute(
-        select(func.count(), func.count().filter(Case.team_id.is_(None))).where(
-            Case.found_date == day
+        select(
+            func.count().filter(Case.found_date == day),
+            func.count().filter(Case.found_date == day, Case.team_id.is_(None)),
+            func.count().filter(Case.found_date < day, Case.warned_date == day),
         )
     ).one()
-    return row[0], row[1]
+    return row[0], row[1], row[2]

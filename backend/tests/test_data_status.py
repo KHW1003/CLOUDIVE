@@ -4,13 +4,16 @@ from datetime import UTC, date, datetime, timedelta
 
 import pytest
 
+from app.auth.models import Team
+from app.cases.models import Case
 from app.common.codes import Role
 from app.common.config import get_config
 from app.costs.models import CostDaily
 from app.data import sample
 from app.data.models import LoadRun
 from app.data.service import load_data
-from app.detection.service import backfill, detect, update_cases
+from app.detection.models import DetectionResult
+from app.detection.service import backfill, detect
 
 
 @pytest.fixture
@@ -87,14 +90,40 @@ def test_last_detection(loaded, login, db) -> None:
         "status": "done",
         "found": None,
         "no_team": None,
+        "raised": None,
     }
-    for n in (1, 2, 3, 4, 5, 6):
-        update_cases(db, detect(db, sample.START + timedelta(days=n)))
+    before, today = sample.START, sample.START + timedelta(days=1)
+    run_id = detect(db, today)
+    result = db.query(DetectionResult).filter_by(run_id=run_id).first()
+    team = db.query(Team).first()
+
+    def add(project, found, warned, team_id):
+        db.add(
+            Case(
+                kind="increase",
+                project_id=project,
+                service="Compute",
+                grade="warning" if warned else "caution",
+                run_id=run_id,
+                result_id=result.id,
+                found_date=found,
+                warned_date=warned,
+                increase_amount=100,
+                team_id=team_id,
+            )
+        )
+
+    add("new-warning", today, today, team.id)
+    add("new-untagged", today, None, None)
+    # 전에 찾은 건은 그날 경고로 올라간 것만 따로 센다
+    add("raised", before, today, None)
+    add("old-warning", before, before, None)
+    add("old-caution", before, None, None)
     db.commit()
-    # 여섯째 날에 태그 없는 곳이 처음 걸린다
     assert client.get("/api/data/status").json()["detection"] == {
-        "base_date": "2026-11-26",
+        "base_date": "2026-11-21",
         "status": "done",
-        "found": 1,
+        "found": 2,
         "no_team": 1,
+        "raised": 1,
     }

@@ -135,10 +135,12 @@ def _read_detection(db: Session) -> DetectionOut | None:
     run = repository.find_last_detection(db)
     if run is None:
         return None
-    found = no_team = None
+    found = no_team = raised = None
     if run.kind == "daily" and run.status == RunStatus.DONE:
-        found, no_team = repository.count_found(db, run.base_date)
-    return DetectionOut(base_date=run.base_date, status=run.status, found=found, no_team=no_team)
+        found, no_team, raised = repository.count_found(db, run.base_date)
+    return DetectionOut(
+        base_date=run.base_date, status=run.status, found=found, no_team=no_team, raised=raised
+    )
 
 
 def _data_dir() -> Path:

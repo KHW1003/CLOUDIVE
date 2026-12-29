@@ -22,6 +22,8 @@ type Props = {
   /** 새로 찾은 건과, 그 가운데 담당 팀을 모르는 건. 기준일을 넘긴 적이 없으면 null */
   found: number | null
   noTeam: number
+  /** 전에 찾은 주의 가운데 그날 경고로 올라간 건 */
+  raised?: number
   /** 마지막 탐지가 실패해 기준일을 넘기지 못했다 (F-11-04) */
   failed?: boolean
   files: CheckedFile[]
@@ -36,7 +38,7 @@ type Props = {
 }
 
 export function DataView(props: Props) {
-  const { baseDate, found, noTeam, failed, files, facts, city, onNextDay, onTags, onReset } = props
+  const { baseDate, found, noTeam, raised = 0, failed, files, facts, city, onNextDay, onTags, onReset } = props
   const [resetting, setResetting] = useState(false)
   return (
     <>
@@ -45,7 +47,15 @@ export function DataView(props: Props) {
           {found ? (
             <>
               <h1>평소보다 많이 쓴 곳 {found}건을 찾았습니다.</h1>
-              <p className="lead">작성자에게 알렸습니다. {noTeam}건은 담당 팀을 모릅니다.</p>
+              <p className="lead">
+                작성자에게 알렸습니다. {noTeam}건은 담당 팀을 모릅니다.
+                {raised > 0 && ` 전에 찾은 ${raised}건은 경고로 올라갔습니다.`}
+              </p>
+            </>
+          ) : raised > 0 ? (
+            <>
+              <h1>새로 찾은 건은 없고, {raised}건이 경고로 올라갔습니다.</h1>
+              <p className="lead">작성자에게 알렸습니다.</p>
             </>
           ) : (
             <>

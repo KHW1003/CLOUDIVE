@@ -25,7 +25,7 @@ const STATUS = {
     check('both', 'cost_mismatch', 1),
   ],
   totals: { raw: 5000, mart: 5020, difference: 20 },
-  detection: { base_date: '2026-11-20', status: 'done', found: null, no_team: null },
+  detection: { base_date: '2026-11-20', status: 'done', found: null, no_team: null, raised: null },
 }
 
 async function open() {
@@ -59,6 +59,20 @@ it('새로 찾은 건과 담당 팀을 모르는 건을 알려 준다', async ()
   await open()
   screen.getByText('평소보다 많이 쓴 곳 3건을 찾았습니다.')
   screen.getByRole('button', { name: '담당 팀 정하기' })
+})
+
+it('새로 찾은 건이 없어도 경고로 올라간 건을 알려 준다', async () => {
+  server.body = { ...STATUS, detection: { ...STATUS.detection, found: 0, no_team: 0, raised: 1 } }
+  await open()
+  screen.getByText('새로 찾은 건은 없고, 1건이 경고로 올라갔습니다.')
+  expect(screen.queryByText('새로 찾은 건이 없습니다.')).toBeNull()
+})
+
+it('새로 찾은 건과 경고로 올라간 건이 함께 있으면 둘 다 알려 준다', async () => {
+  server.body = { ...STATUS, detection: { ...STATUS.detection, found: 3, no_team: 1, raised: 2 } }
+  await open()
+  screen.getByText('평소보다 많이 쓴 곳 3건을 찾았습니다.')
+  screen.getByText(/전에 찾은 2건은 경고로 올라갔습니다/)
 })
 
 it('마지막 탐지가 실패했으면 기준일을 넘기지 않았다고 알려 준다', async () => {
