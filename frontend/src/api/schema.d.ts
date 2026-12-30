@@ -212,6 +212,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/reports/{month}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Report
+         * @description 그 달의 비용을 지난달과 함께. 이번 달이면 기준일까지다.
+         */
+        get: operations["read_report_api_reports__month__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/cases/{case_id}/events": {
         parameters: {
             query?: never;
@@ -883,6 +903,66 @@ export interface components {
              */
             fields: components["schemas"]["FieldProblem"][];
         };
+        /** ReportDay */
+        ReportDay: {
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Cost */
+            cost: number;
+        };
+        /** ReportOut */
+        ReportOut: {
+            /** Months */
+            months: string[];
+            /**
+             * Made On
+             * Format: date
+             */
+            made_on: string;
+            /**
+             * A From
+             * Format: date
+             */
+            a_from: string;
+            /**
+             * A To
+             * Format: date
+             */
+            a_to: string;
+            /** B From */
+            b_from: string | null;
+            /** B To */
+            b_to: string | null;
+            /** Teams */
+            teams: components["schemas"]["ReportTeam"][];
+            /** Services */
+            services: components["schemas"]["ReportService"][] | null;
+            /** Daily */
+            daily: components["schemas"]["ReportDay"][] | null;
+            /** Tag By Cost */
+            tag_by_cost: number | null;
+            summary: components["schemas"]["SummaryOut"] | null;
+        };
+        /** ReportService */
+        ReportService: {
+            /** Service */
+            service: string;
+            /** Cost */
+            cost: number;
+            /** Previous */
+            previous: number | null;
+        };
+        /** ReportTeam */
+        ReportTeam: {
+            team: components["schemas"]["NamedRef"] | null;
+            /** Cost */
+            cost: number;
+            /** Previous */
+            previous: number | null;
+        };
         /** RequestOut */
         RequestOut: {
             /** Id */
@@ -1052,6 +1132,16 @@ export interface components {
             checks: components["schemas"]["CheckOut"][];
             totals: components["schemas"]["FileTotals"];
             detection: components["schemas"]["DetectionOut"] | null;
+        };
+        /** SummaryOut */
+        SummaryOut: {
+            /** Text */
+            text: string;
+            /**
+             * Made At
+             * Format: date-time
+             */
+            made_at: string;
         };
         /** TeamsOut */
         TeamsOut: {
@@ -1536,6 +1626,46 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StatusOut"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Default Response */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    read_report_api_reports__month__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                month: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportOut"];
                 };
             };
             /** @description Unprocessable Entity */
