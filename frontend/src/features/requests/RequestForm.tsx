@@ -25,7 +25,8 @@ export type RequestVersion = {
 
 export type Draft = Pick<ActionRequest, 'cause' | 'task' | 'dueDays' | 'actual'>
 
-function changedSentences(text: string, other: string) {
+/** 다른 글과 견주어 달라진 문장에 줄을 긋는다 */
+export function changedSentences(text: string, other: string) {
   const separator = /((?<=[.!?。！？])\s+|\n+)/
   const sentences = other.split(separator).map((sentence) => sentence.trim())
 

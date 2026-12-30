@@ -77,7 +77,9 @@ function Sheet({ data }: { data: RequestData }) {
         onSave={() => send(false)}
         onSubmit={() => send(true)}
         onTakeBack={() => act.mutate({ action: 'withdraw', done: '거둬들였습니다.' })}
-        onAgree={() => {}}
+        onAgree={() =>
+          act.mutate({ action: 'agree', done: '동의했습니다. 승인자에게 알렸습니다.' })
+        }
         onRewrite={() => act.mutate({ action: 'revise' })}
         onAgain={() => again.mutate()}
         onClose={() => act.mutate({ action: 'close', done: '이 건을 마쳤습니다.' })}

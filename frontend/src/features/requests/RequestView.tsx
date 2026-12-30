@@ -17,7 +17,8 @@ import {
   type People,
 } from './parts'
 import { ReasonBox } from './ReasonBox'
-import { RequestForm, VersionCompare, type Draft, type RequestVersion } from './RequestForm'
+import { BeforeEdit } from './BeforeEdit'
+import { changedSentences, RequestForm, VersionCompare, type Draft, type RequestVersion } from './RequestForm'
 
 type Props = {
   request: ActionRequest
@@ -100,6 +101,12 @@ export function RequestView(props: Props) {
     )
   }
   const waiting = status === 'delivered' || status === 'in_progress'
+  // 승인자가 고친 곳을 요청할 일 바로 아래에서 고치기 전과 견주어 본다 (F-06-06)
+  const checking = status === 'author_check'
+  const old = props.versions?.at(-2)?.task
+  const compare = allowed && (
+    <VersionCompare key={props.versions?.length} versions={props.versions} />
+  )
   return (
     <>
       <SidePage
@@ -110,11 +117,24 @@ export function RequestView(props: Props) {
       >
       {scene.reply && <blockquote className="request-reply">{scene.reply}</blockquote>}
       <div className="split paper-side request-sheet">
-        <Letter request={request} status={status} people={people} />
+        <Letter
+          request={request}
+          status={status}
+          people={people}
+          taskField={
+            checking && old !== undefined ? (
+              <>
+                <h3>요청할 일</h3>
+                <p>{changedSentences(request.task, old)}</p>
+                <BeforeEdit key={old} text={old} next={request.task} />
+              </>
+            ) : undefined
+          }
+        />
         <div>
           {waiting && <DueRuler request={request} today={props.today} />}
           <History items={history} shownReply={scene.reply} />
-          {allowed && <VersionCompare key={props.versions?.length} versions={props.versions} />}
+          {compare}
         </div>
       </div>
       </SidePage>
@@ -204,8 +224,8 @@ function sceneOf(props: Props, onAskCancel: () => void): Scene | undefined {
       sub: '고친 문구에 동의하면 다시 승인을 기다립니다.',
       next: ask(['agree', 'revise'], '바뀐 내용을 확인하십시오.'),
       buttons: [
-        button('revise', '다시 고치기', props.onRewrite),
-        button('agree', '동의하기', props.onAgree, true),
+        button('revise', '다시 고칩니다', props.onRewrite),
+        button('agree', '동의합니다', props.onAgree, true),
       ],
     },
     delivered: {

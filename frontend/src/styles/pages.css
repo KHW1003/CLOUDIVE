@@ -267,6 +267,9 @@ form.request-sheet .letter > .days {
 .warn { margin-top: 16px; padding: 10px 14px; border: 1px solid var(--caution-roof); color: var(--caution); font-size: 15px; }
 
 /* 요청서 글 버전 */
+.letter .before-edit { display: -webkit-box; overflow: hidden; overflow-wrap: anywhere; margin-top: 6px; color: var(--muted); font-size: 14px; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.letter .before-edit.open { display: block; }
+.letter .before-edit + .small-button { margin-top: 8px; }
 .version-compare { margin-top: 20px; padding-top: 14px; border-top: 1px solid var(--line); }
 .version-toggle {
   min-height: 42px;

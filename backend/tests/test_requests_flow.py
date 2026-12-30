@@ -289,3 +289,87 @@ def test_approval_box_oldest_first(make, login, db: Session) -> None:
 
 def test_unknown_status_is_rejected(login) -> None:
     assert login(Role.WRITER).get("/api/requests?status=nothing").status_code == 422
+
+
+# 승인자가 문구 고치기와 작성자의 동의 (F-07-04, F-06-06)
+
+NEW_TEXT = "밤에도 켜 두어야 하는 서버인지 확인해 주십시오."
+Edit = Callable[..., Response]
+
+
+@pytest.fixture
+def edit(login, db: Session) -> Edit:
+    def run(request: Request, text: str = NEW_TEXT, role: Role = Role.APPROVER) -> Response:
+        version = db.get_one(Case, request.case_id).version
+        # 숫자, 팀, 기한을 함께 보내도 쓰지 않는다
+        body = {"version": version, "action_text": text, "due_days": 30, "team_id": 1}
+        return login(role).post(f"/api/requests/{request.id}/approver-edit", json=body)
+
+    return run
+
+
+def test_edit_agree_approve(make, act, edit: Edit, login, db: Session) -> None:
+    request = make("approval_wait")
+    before = login(Role.APPROVER).get(f"/api/requests/{request.id}").json()
+    assert before["allowed_actions"] == ["approve", "reject", "approver_edit"]
+
+    edited = edit(request).json()
+    assert (edited["status"], edited["allowed_actions"]) == ("author_check", [])
+    assert edited["due_days"] == 7
+    assert edited["numbers"] == before["numbers"]
+    last = edited["versions"][-1]
+    assert (last["version_no"], last["written_by"], last["user_name"]) == (2, "approver", "박승인")
+    assert (last["cause_text"], last["action_text"]) == ("원인", NEW_TEXT)
+
+    # 작성자가 동의하기 전에는 승인할 수 없다
+    assert act(Role.APPROVER, request, "approve").status_code == 409
+
+    seen = login(Role.WRITER).get(f"/api/requests/{request.id}").json()
+    assert seen["allowed_actions"][:2] == ["agree", "revise"]
+    assert act(Role.WRITER, request, "agree").json()["status"] == "approval_wait"
+    assert act(Role.APPROVER, request, "approve").json()["status"] == "delivered"
+
+    # 받는 팀은 승인된 마지막 글만 본다
+    received = login(Role.RECEIVER).get(f"/api/requests/{request.id}").json()
+    assert [version["action_text"] for version in received["versions"]] == [NEW_TEXT]
+    kinds = db.scalars(select(Notification.kind).order_by(Notification.id)).all()
+    assert kinds[:2] == ["edited", "approval_needed"]
+
+
+def test_writer_can_rewrite(make, act, edit: Edit) -> None:
+    request = make("approval_wait")
+    edit(request)
+    again = act(Role.WRITER, request, "revise").json()
+    # 고친 글에서 이어 쓰고, 반려된 것은 아니므로 반려 이유가 없다
+    assert (again["status"], again["reject_reason"]) == ("drafting", None)
+    assert again["versions"][-1]["action_text"] == NEW_TEXT
+
+
+def test_old_reject_reason_is_not_shown_again(make, act, edit: Edit) -> None:
+    request = make("approval_wait")
+    act(Role.APPROVER, request, "reject", "원인을 더 적어 주십시오.")
+    assert act(Role.WRITER, request, "revise").json()["reject_reason"]
+    act(Role.WRITER, request, "submit")
+    edit(request)
+    assert act(Role.WRITER, request, "revise").json()["reject_reason"] is None
+
+
+@pytest.mark.parametrize(
+    ("text", "detail"), [("  ", "꼭 써야 하는 칸입니다."), ("요청할 일 ", "고친 곳이 없습니다.")]
+)
+def test_edit_needs_new_text(make, edit: Edit, db: Session, text: str, detail: str) -> None:
+    request = make("approval_wait")
+    answer = edit(request, text)
+    assert (answer.status_code, answer.json()["detail"]) == (422, detail)
+    db.expire_all()
+    assert db.get_one(Case, request.case_id).status == "approval_wait"
+    assert len(db.scalars(select(RequestVersion)).all()) == 1
+
+
+def test_only_the_right_role(make, act, edit: Edit) -> None:
+    request = make("approval_wait")
+    for role in set(Role) - {Role.APPROVER}:
+        assert edit(request, role=role).status_code == 403, role
+    edit(request)
+    for role in set(Role) - {Role.WRITER}:
+        assert act(role, request, "agree").status_code == 403, role

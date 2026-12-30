@@ -531,6 +531,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/requests/{request_id}/agree": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Agree Request
+         * @description 승인자가 고친 글에 동의해 다시 승인을 기다린다 (F-06-06)
+         */
+        post: operations["agree_request_api_requests__request_id__agree_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/requests/{request_id}/cancel": {
         parameters: {
             query?: never;
@@ -625,6 +645,26 @@ export interface paths {
          * @description 이유를 적어 돌려보낸다 (F-07-03)
          */
         post: operations["reject_request_api_requests__request_id__reject_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/requests/{request_id}/approver-edit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Edit Request
+         * @description 문장을 고쳐 작성자에게 확인을 부탁한다 (F-07-04)
+         */
+        post: operations["edit_request_api_requests__request_id__approver_edit_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1089,6 +1129,16 @@ export interface components {
         /** DevLoginIn */
         DevLoginIn: {
             role: components["schemas"]["Role"];
+        };
+        /**
+         * EditIn
+         * @description 승인자는 요청할 일의 문장만 고친다. 숫자, 팀, 기한은 받지 않는다.
+         */
+        EditIn: {
+            /** Version */
+            version: number;
+            /** Action Text */
+            action_text: string;
         };
         /** EventOut */
         EventOut: {
@@ -2866,6 +2916,50 @@ export interface operations {
             };
         };
     };
+    agree_request_api_requests__request_id__agree_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                request_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ActionIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RequestOut"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Default Response */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     cancel_request_api_requests__request_id__cancel_post: {
         parameters: {
             query?: never;
@@ -3054,6 +3148,50 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["ActionIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RequestOut"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Default Response */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    edit_request_api_requests__request_id__approver_edit_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                request_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EditIn"];
             };
         };
         responses: {

@@ -79,6 +79,9 @@ export const toHistory = (events: Schema['EventOut'][]): HistoryItem[] =>
     note: reason ?? '',
     action:
       EVENT_ACTION[event_type] ??
+      (from_status === 'author_check' && to_status === 'approval_wait'
+        ? '고친 문구에 동의함'
+        : undefined) ??
       (to_status === 'drafting' && from_status ? BACK_TO_DRAFT[from_status] : undefined),
   }))
 

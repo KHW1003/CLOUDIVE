@@ -20,6 +20,7 @@ from app.requests.models import CaseEvent, Request, RequestVersion
 from app.requests.numbers import find_unknown
 from app.requests.rules import MOVES, allowed_actions
 from app.requests.schemas import (
+    EditIn,
     EventOut,
     EventsOut,
     NumbersOut,
@@ -203,6 +204,32 @@ def save_request(db: Session, request: Request, user: User, body: SaveIn) -> Non
     db.flush()
 
 
+def edit_request(db: Session, request: Request, user: User, body: EditIn) -> None:
+    """승인자가 고친 문장을 새 버전으로 남기고 작성자에게 확인을 부탁한다 (F-07-04)."""
+    last = repository.find_last_version(db, request.id)
+    text = body.action_text.strip()
+    if not text or last is None or text == last.action_text.strip():
+        problem = "고친 곳이 없습니다." if text else "꼭 써야 하는 칸입니다."
+        raise ApiError(
+            "invalid_input", problem, [FieldProblem(field="action_text", message=problem)]
+        )
+    change_status(
+        db, case_id=request.case_id, action="approver_edit", actor=user, version=body.version
+    )
+    db.add(
+        RequestVersion(
+            request_id=request.id,
+            version_no=last.version_no + 1,
+            written_by="approver",
+            user_id=user.id,
+            cause_text=last.cause_text,
+            actual_reason=last.actual_reason,
+            action_text=text,
+        )
+    )
+    db.flush()
+
+
 def submit_request(db: Session, request: Request, user: User, version: int) -> None:
     """승인을 요청한다 (F-06-04). 꼭 써야 하는 칸이 비어 있으면 그 칸을 알려 준다."""
     last = repository.find_last_version(db, request.id)
@@ -331,7 +358,12 @@ def read_request(db: Session, request: Request, user: User) -> RequestOut:
     if status in (CaseStatus.APPROVAL_WAIT, CaseStatus.AUTHOR_CHECK):
         waiting = repository.find_last_event(db, request.id, status)
     # 고쳐 쓰는 동안에도 반려된 이유를 보여 준다 (F-06-07)
-    if status in (CaseStatus.REJECTED, CaseStatus.DRAFTING):
+    if status == CaseStatus.DRAFTING:
+        started = repository.find_last_event(db, request.id, status)
+        is_rejected = started is not None and started.from_status == CaseStatus.REJECTED
+    else:
+        is_rejected = status == CaseStatus.REJECTED
+    if is_rejected:
         rejected = repository.find_last_event(db, request.id, CaseStatus.REJECTED)
     # 받는 팀은 이력을 볼 수 없어서 취소한 이유를 여기에 담는다
     if status == CaseStatus.CANCELED:

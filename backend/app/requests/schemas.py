@@ -29,6 +29,12 @@ class SaveIn(VersionIn):
     due_days: int = Field(ge=1, le=30)
 
 
+class EditIn(VersionIn):
+    """승인자는 요청할 일의 문장만 고친다. 숫자, 팀, 기한은 받지 않는다."""
+
+    action_text: str = Field(max_length=4000)
+
+
 class WriteOut(ApiModel):
     """확인 부서가 미정이면 요청서를 만들지 않고 request_id 가 null 이다."""
 
