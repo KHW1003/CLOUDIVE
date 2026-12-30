@@ -6,7 +6,7 @@ import { TwoBars } from '@/components/charts/TwoBars'
 import { Decide, Figure, PageHead } from '@/components/PageHead'
 import { hideToast, showToast } from '@/components/toastStore'
 import type { CaseStatus } from '@/lib/codes'
-import { Letter, type ActionRequest, type HistoryItem, type People } from './parts'
+import { Letter, useRequestDesktop, type ActionRequest, type HistoryItem, type People } from './parts'
 import { ReasonBox } from './ReasonBox'
 
 type Props = {
@@ -34,12 +34,15 @@ function focusReason(element: HTMLDivElement | null) {
 
 export function InboxView(props: Props) {
   const { request, status, people, today, sent, pending, onStart, onDone, onUnable, onList } = props
-  const [answer, setText] = useState('')
-  const setAnswer = (text: string) => {
-    setText(text)
-    props.onDirty?.(text.trim() !== '')
+  const [answer, setAnswer] = useState('')
+  const [reason, setReason] = useState('')
+  const write = (text: string) => {
+    if (reasonOpen) setReason(text)
+    else setAnswer(text)
+    props.onDirty?.((text + (reasonOpen ? answer : reason)).trim() !== '')
   }
   const [reasonOpen, setReasonOpen] = useState(false)
+  const desktop = useRequestDesktop()
   const [missed, setMissed] = useState(0)
   /** 보내기 전에 한 번 더 묻는 회신 */
   const [sending, setSending] = useState<'done' | 'unable' | null>(null)
@@ -65,47 +68,66 @@ export function InboxView(props: Props) {
     )
   }
 
-  const send = (kind: 'done' | 'unable', message: string) => () => {
-    if (answer.trim()) return setSending(kind)
-    setMissed(missed + 1)
-    showToast(message)
-  }
   const arrived = status === 'delivered'
   const working = arrived || status === 'in_progress'
+  const message = (reasonOpen ? reason : answer).trim()
+  const send = () => {
+    if (message) return setSending(reasonOpen ? 'unable' : 'done')
+    setMissed(missed + 1)
+    showToast(reasonOpen ? '처리할 수 없는 이유를 써 주십시오.' : '한 일을 써 주십시오.')
+  }
   const start = () => {
-    // 쓰다 만 불가 이유가 한 일로 보내지지 않게 비운다
-    setAnswer('')
+    setReason('')
+    props.onDirty?.(answer.trim() !== '')
     setReasonOpen(false)
     setMissed(0)
     hideToast()
     onStart()
   }
-  const unable = () => {
-    if (arrived && !reasonOpen) {
-      setReasonOpen(true)
-      return
-    }
-    send('unable', '이유를 써 주십시오.')()
+  const toggleReason = () => {
+    setReasonOpen(!reasonOpen)
+    setMissed(0)
+    hideToast()
   }
-  const reasonBox = (
-    <ReasonBox
-      label={arrived ? '처리할 수 없을 때만 이유를 적습니다.' : '한 일이나 처리할 수 없는 이유'}
-      rows={4}
-      placeholder={
-        arrived
-          ? '예: 다른 팀이 관리하는 서버입니다.'
-          : '예: 밤에는 서버 17대를 끄도록 예약했습니다.'
-      }
-      value={answer}
-      onChange={setAnswer}
-      missed={missed}
-    />
+  const sendButton = (
+    <Button primary pending={pending} onClick={send}>
+      {reasonOpen ? '처리 불가 사유 보내기' : '처리 완료 회신 보내기'}
+    </Button>
+  )
+  const replyBox = (
+    <div
+      className={reasonOpen ? 'unable-reason' : undefined}
+      ref={reasonOpen ? focusReason : undefined}
+    >
+      <ReasonBox
+        label={reasonOpen ? '처리할 수 없을 때만 이유를 적습니다.' : '한 일'}
+        rows={4}
+        placeholder={
+          reasonOpen
+            ? '예: 다른 팀이 관리하는 서버입니다.'
+            : '예: 밤에는 서버 17대를 끄도록 예약했습니다.'
+        }
+        value={reasonOpen ? reason : answer}
+        onChange={write}
+        missed={missed}
+      />
+      {arrived && reasonOpen && <div className="acts">{sendButton}</div>}
+    </div>
   )
 
   return (
     <>
-      <PageHead title={head[0]} sub={head[1]} />
-      {sent && <blockquote className="request-reply">{sent}</blockquote>}
+      <PageHead title={head[0]}>
+        {sent && (
+          <blockquote
+            className="request-reply inbox-sent"
+            aria-label={status === 'canceled' ? '취소한 이유' : '보낸 회신'}
+          >
+            {sent}
+          </blockquote>
+        )}
+        <p className="lead">{head[1]}</p>
+      </PageHead>
       <div className={arrived ? 'inbox-reply delivered' : working ? 'inbox-reply' : undefined}>
         <Letter
           request={request}
@@ -118,30 +140,20 @@ export function InboxView(props: Props) {
         {working && (
           <section className="answer">
             <h2>{arrived ? '처리할 수 있습니까?' : '회신 쓰기'}</h2>
-            {!arrived && reasonBox}
+            {!arrived && replyBox}
             <div className="acts">
-              <Button
-                pending={pending}
-                aria-expanded={arrived ? reasonOpen : undefined}
-                onClick={unable}
-              >
-                처리 불가로 회신
+              <Button pending={pending} aria-expanded={reasonOpen} onClick={toggleReason}>
+                {reasonOpen ? '취소' : '처리 불가로 회신'}
               </Button>
               {arrived ? (
-                <Button primary pending={pending} onClick={start}>
+                <Button primary={!desktop || !reasonOpen} pending={pending} onClick={start}>
                   처리 시작하기
                 </Button>
               ) : (
-                <Button primary pending={pending} onClick={send('done', '한 일을 써 주십시오.')}>
-                  회신 보내기
-                </Button>
+                sendButton
               )}
             </div>
-            {arrived && reasonOpen && (
-              <div className="unable-reason" ref={focusReason}>
-                {reasonBox}
-              </div>
-            )}
+            {arrived && reasonOpen && replyBox}
           </section>
         )}
         {arrived && (
@@ -171,12 +183,12 @@ export function InboxView(props: Props) {
           onClose={() => setSending(null)}
           onConfirm={() => {
             setSending(null)
-            if (sending === 'done') onDone(answer.trim())
-            else onUnable(answer.trim())
+            if (sending === 'done') onDone(message)
+            else onUnable(message)
           }}
         >
           <p>{people.writer} 님에게 바로 전달되고, 보낸 뒤에는 고칠 수 없습니다.</p>
-          <blockquote>{answer.trim()}</blockquote>
+          <blockquote>{message}</blockquote>
         </ConfirmDialog>
       )}
     </>

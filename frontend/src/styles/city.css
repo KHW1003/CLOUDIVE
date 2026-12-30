@@ -82,6 +82,28 @@ main > .city-stage { max-width: none; width: calc(100% + var(--side) * 2); }
 .city-text h1 em.caution { color: var(--caution); }
 .city-text .lead { margin-top: 6px; color: var(--secondary); font-size: 15px; line-height: 1.6; }
 .city-text .acts { margin-top: 16px; }
+.city-text .city-jump {
+  display: block;
+  min-height: 44px;
+  max-width: 100%;
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 600;
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.city-text .city-jump:hover { color: var(--secondary); }
+.city-text > .city-jump { margin-top: 6px; }
+.city-text > .city-jump + .acts { margin-top: 6px; }
+.city-text .acts:has(> .city-jump) { align-items: center; column-gap: 16px; }
+.city-jump-target { scroll-margin-top: 80px; }
+@media (max-width: 1240px) {
+  .city-jump-target { scroll-margin-top: 128px; }
+}
+@media (max-width: 700px) {
+  .city-jump-target { scroll-margin-top: 152px; }
+}
 
 /* 도시 아래 가운데에 표로 보기와 돌리기 */
 .city-tools {

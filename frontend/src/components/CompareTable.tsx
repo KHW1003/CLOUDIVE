@@ -14,7 +14,10 @@ function Bar({ now, before, max }: { now: number; before: number; max: number })
 }
 
 type Props = {
-  labels: { name: string; compare: React.ReactNode; values: string[]; change: string }
+  labels: { name: string; values: string[]; change: string } & (
+    | { compare: React.ReactNode; barHeading?: never }
+    | { compare?: never; barHeading: string }
+  )
   /** values 의 첫째는 지금, 둘째는 견주는 때다. 셋째부터는 참고로 보여 준다 */
   rows: { name: string; values: number[] }[]
   /** 크게 늘어난 차이를 굵게 표시한다 */
@@ -44,7 +47,7 @@ export function CompareTable({ labels, rows, highlight }: Props) {
           <tr>
             <th>{labels.name}</th>
             <th className="wide">
-              <span>{labels.compare} 기준</span>
+              <span>{labels.barHeading ?? <>{labels.compare} 기준</>}</span>
             </th>
             {columns.map((column) => (
               <th key={column} className="n">
@@ -74,7 +77,9 @@ export function CompareTable({ labels, rows, highlight }: Props) {
           </tr>
         </tfoot>
       </table>
-      <p className="note">막대의 세로선은 {labels.values[1]} 비용입니다.</p>
+      {labels.barHeading === undefined && (
+        <p className="note">막대의 세로선은 {labels.values[1]} 비용입니다.</p>
+      )}
     </>
   )
 }

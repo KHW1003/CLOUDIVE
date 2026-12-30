@@ -50,10 +50,10 @@ it('하루를 넘긴 뒤 원인 확인부터 종료까지 이어진다', () => {
   expect(title()).toMatch(/^평소보다 .* 많습니다\.$/)
   press('새 요청서 1건')
   // 시작하기 전에는 완료로 회신할 수 없다
-  expect(screen.queryByRole('button', { name: '회신 보내기' })).toBeNull()
+  expect(screen.queryByRole('button', { name: '처리 완료 회신 보내기' })).toBeNull()
   press('처리 시작하기')
   fireEvent.change(screen.getByRole('textbox'), { target: { value: '밤에는 끄도록 했습니다.' } })
-  press('회신 보내기')
+  press('처리 완료 회신 보내기')
   press('회신합니다')
 
   press('윤서진 작성자')

@@ -10,6 +10,7 @@ import { monthDayWeek } from '@/lib/format'
 import {
   History,
   Letter,
+  useRequestDesktop,
   type ActionRequest,
   type HistoryItem,
   type People,
@@ -43,6 +44,7 @@ export function ApprovalsView({ request, status, people, history, allowed, pendi
   const [missed, setMissed] = useState(0)
   const [task, setTask] = useState(request.task)
   const [editing, setEditing] = useState(false)
+  const desktop = useRequestDesktop()
   const team = teamName(request.team)
   const back = onList && <Button onClick={onList}>승인함으로 가기</Button>
   const can = (action: string) => !allowed || allowed.includes(action)
@@ -105,6 +107,7 @@ export function ApprovalsView({ request, status, people, history, allowed, pendi
           request={request}
           status={status}
           people={people}
+          dueInFacts={waiting && desktop}
           taskField={
             editing ? (
               <label>

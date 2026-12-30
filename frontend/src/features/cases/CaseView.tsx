@@ -27,7 +27,12 @@ export type Investigation = {
     title: string
     body: string
     source: string
-    table?: { columns: string[]; rows: (string | number)[][] }
+    table?: {
+      columns: string[]
+      rows: (string | number)[][]
+      /** 비교한 행의 인덱스. 첫 행은 0 */
+      compared?: number[]
+    }
   }[]
   /** 다른 원인이 아닌 이유 */
   others: { cause: string; reason: string }[]
@@ -77,6 +82,22 @@ type Props = {
   onList?: () => void
 }
 
+function revealEvidence(panel: HTMLDivElement | null) {
+  if (!panel || window.innerWidth <= 700 || !panel.scrollIntoView) return
+
+  const decision = panel.closest('main')?.querySelector('.decide')
+  const height = decision?.getBoundingClientRect().height ?? 0
+  panel.style.setProperty('--case-decision-height', `${height}px`)
+  if (panel.getBoundingClientRect().bottom <= window.innerHeight - height) return
+
+  const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches ?? true
+  panel.scrollIntoView({
+    block: 'nearest',
+    inline: 'nearest',
+    behavior: reduced ? 'instant' : 'smooth',
+  })
+}
+
 function EvidenceRow({ item }: { item: Investigation['evidence'][number] }) {
   const [open, setOpen] = useState(false)
   const { table } = item
@@ -107,7 +128,7 @@ function EvidenceRow({ item }: { item: Investigation['evidence'][number] }) {
         <div className="evidence-line">{content}</div>
       )}
       {table && open && (
-        <div className="evidence-table">
+        <div className="evidence-table" ref={revealEvidence}>
           <DataTable<{ cells: (string | number)[], index: number }>
             caption={`${item.title} 조회 결과`}
             rows={table.rows.map((cells, index) => ({ cells, index }))}
@@ -115,7 +136,8 @@ function EvidenceRow({ item }: { item: Investigation['evidence'][number] }) {
             columns={table.columns.map((label, index) => ({
               label,
               number: table.rows.length > 0 && table.rows.every((row) => typeof row[index] === 'number'),
-              cell: (row) => row.cells[index],
+              cell: (row) =>
+                table.compared?.includes(row.index) ? <b>{row.cells[index]}</b> : row.cells[index],
             }))}
           />
         </div>

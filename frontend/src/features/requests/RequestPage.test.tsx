@@ -221,3 +221,12 @@ it('관리자가 지정한 확인 부서와 태그 없는 몫을 바르게 적�
   screen.getByText(/태그 없음/)
   expect(screen.queryByText(/확인 부서 미정/)).toBeNull()
 })
+
+it('회신 기한을 바꿔도 확인한 실제 이유가 남는다', async () => {
+  await open({ versions: [version('서버가 늘었습니다.', '확인해 주십시오.')] })
+  type(/확인한 실제 이유/, '행사 준비입니다.')
+  type(/회신 기한/, '5')
+  press('저장하기')
+  await waitFor(() => expect(server.sent).toHaveLength(1))
+  expect(server.sent[0]!.body).toMatchObject({ actual_reason: '행사 준비입니다.', due_days: 5 })
+})

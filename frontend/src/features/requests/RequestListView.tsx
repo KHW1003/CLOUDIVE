@@ -148,7 +148,11 @@ export function RequestListView({ today, rows, group, onChange }: Props) {
                       <span className={inGroup('working', row) ? 'mobile-detail' : undefined}>
                         {monthDay(row.dueDate)}
                       </span>
-                      {inGroup('working', row) && <small>{dueText(today, row.dueDate)}</small>}
+                      {inGroup('working', row) && (
+                        <small className={row.dueDate < today ? 'past-due' : undefined}>
+                          {dueText(today, row.dueDate)}
+                        </small>
+                      )}
                     </span>
                   ) : (
                     '-'

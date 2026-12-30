@@ -324,6 +324,15 @@
 .heat-key i { width: 16px; height: 13px; }
 .heat-key .low { background: color-mix(in srgb, var(--ink) 8%, var(--bg)); }
 .heat-key .deep { margin-left: -3px; background: color-mix(in srgb, var(--ink) 22%, var(--bg)); }
+.cost-groups + .compare thead th.n:nth-child(3) {
+  white-space: normal;
+  word-break: keep-all;
+  text-wrap: balance;
+}
+.report-paper .compare th.wide > span {
+  white-space: normal;
+  word-break: keep-all;
+}
 @media screen and (max-width: 700px) {
   .cost-head .figure:has(> .day-bars) > figcaption { margin-bottom: 4px; }
   .cost-head .day-bars { padding-bottom: 6px; }
@@ -346,7 +355,25 @@
     height: 44px;
     padding: 0;
   }
-  .report-paper .report-month-context { display: none; }
+  .cost-groups + .compare thead th.n:nth-child(3) {
+    white-space: pre;
+  }
+  .report-paper .compare thead tr {
+    position: relative;
+  }
+  .report-paper .compare thead th {
+    padding-top: 2em;
+  }
+  .report-paper .compare thead th.wide > span {
+    position: absolute;
+    inset: 0 0 auto;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip-path: none;
+    text-align: left;
+    white-space: nowrap;
+  }
   :is(.cost-groups + .compare, .report-paper .compare) {
     table-layout: auto;
   }

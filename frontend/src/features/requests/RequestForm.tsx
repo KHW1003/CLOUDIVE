@@ -1,16 +1,20 @@
 import { useRef, useState } from 'react'
 import { Button } from '@/components/Button'
-import { Decide, PageHead } from '@/components/PageHead'
+import { PageHead } from '@/components/PageHead'
 import { teamName } from '@/lib/cost'
 import { addDays } from '@/lib/date'
 import { monthDayWeek } from '@/lib/format'
 import {
   History,
   Letter,
+  RequestCosts,
+  RequestEvidence,
+  useRequestDesktop,
   type ActionRequest,
   type HistoryItem,
   type People,
 } from './parts'
+
 export type RequestVersion = {
   by: string
   at: string
@@ -118,6 +122,7 @@ type Props = {
 export function RequestForm(props: Props) {
   const { request, people, history, rejected, knownNumbers = [], onChange, onSubmit } = props
   const form = useRef<HTMLFormElement>(null)
+  const desktop = useRequestDesktop()
   const [due, setDue] = useState(String(request.dueDays))
   const team = teamName(request.team)
   const { cause, task, dueDays, actual, byAi = true } = request
@@ -137,13 +142,42 @@ export function RequestForm(props: Props) {
       field.reportValidity()
       return
     }
-    if (sheet.reportValidity()) onSubmit()
+    if (sheet.reportValidity() && dueOk) onSubmit()
   }
   // 쓰는 중에는 빈칸이 있어도 저장할 수 있다. 회신 기한만 맞는지 본다
   const save = () => {
     if (dueOk) props.onSave?.()
     else form.current?.querySelector<HTMLInputElement>('input[type=number]')?.reportValidity()
   }
+
+  const days = (
+    <div className="days">
+      <label htmlFor="request-days">회신 기한</label>{' '}
+      <input
+        id="request-days"
+        form="form"
+        type="number"
+        {...DUE}
+        required
+        value={due}
+        aria-invalid={!dueOk || undefined}
+        aria-describedby="request-due-date"
+        onChange={(event) => {
+          setDue(event.target.value)
+          const days = event.target.valueAsNumber
+          if (event.target.validity.valid) change({ dueDays: days })
+        }}
+      />
+      일
+      <output id="request-due-date" htmlFor="request-days" aria-live="polite">
+        {dueOk
+          ? request.dueDate
+            ? `${monthDayWeek(addDays(request.to, +due))}까지`
+            : '승인되어 전달한 날부터 셉니다.'
+          : `${DUE.min}일부터 ${DUE.max}일까지 고를 수 있습니다.`}
+      </output>
+    </div>
+  )
 
   return (
     <>
@@ -173,6 +207,7 @@ export function RequestForm(props: Props) {
           request={request}
           status={rejected === undefined ? 'drafting' : 'rejected'}
           people={people}
+          comparisonAside={desktop}
           taskField={
             <label>
               요청할 일 {byAi && <span>AI 초안</span>}
@@ -205,28 +240,7 @@ export function RequestForm(props: Props) {
             )
           }
         >
-          <label className="days">
-            회신 기한{' '}
-            <input
-              type="number"
-              {...DUE}
-              required
-              value={due}
-              onChange={(event) => {
-                setDue(event.target.value)
-                const days = event.target.valueAsNumber
-                if (event.target.validity.valid) change({ dueDays: days })
-              }}
-            />
-            일
-            <output>
-              {dueOk
-                ? request.dueDate
-                  ? `${monthDayWeek(addDays(request.to, +due))}까지`
-                  : '승인되어 전달한 날부터 셉니다.'
-                : `${DUE.min}일부터 ${DUE.max}일까지 고를 수 있습니다.`}
-            </output>
-          </label>
+          {!desktop && days}
           <p className="warn" hidden={odd.length === 0}>
             계산한 값과 다른 숫자가 있습니다: {odd.join(', ')}
           </p>
@@ -234,18 +248,33 @@ export function RequestForm(props: Props) {
             <VersionCompare key={props.versions.length} versions={props.versions} />
           )}
         </Letter>
-        <History items={history} />
-      </form>
-      <Decide text={`승인받기 전에는 ${team}에 보이지 않습니다.`}>
-        {props.onSave && (
-          <Button pending={props.pending} onClick={save}>
-            저장하기
-          </Button>
+        {desktop ? (
+          <div className="draft-side">
+            <section>
+              <h2>비용 비교</h2>
+              <RequestCosts request={request} />
+              <RequestEvidence request={request} />
+            </section>
+            <History items={history} />
+          </div>
+        ) : (
+          <History items={history} />
         )}
-        <Button primary pending={props.pending} onClick={requestApproval}>
-          승인 요청하기
-        </Button>
-      </Decide>
+      </form>
+      <div className="decide draft-decision">
+        {desktop && days}
+        <p>승인받기 전에는 {team}에 보이지 않습니다.</p>
+        <div>
+          {props.onSave && (
+            <Button pending={props.pending} onClick={save}>
+              저장하기
+            </Button>
+          )}
+          <Button primary pending={props.pending} onClick={requestApproval}>
+            승인 요청하기
+          </Button>
+        </div>
+      </div>
     </>
   )
 }

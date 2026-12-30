@@ -265,6 +265,14 @@
 }
 .due-chart .late .end { background: var(--ink); }
 
+@media screen and (width > 700px) {
+  .request-list .two-lines small.past-due {
+    color: var(--ink);
+    font-size: inherit;
+    font-weight: 700;
+  }
+}
+
 @media screen and (min-width: 960px) {
   main:has(> .request-list) { row-gap: 20px; }
   .page-head:has(+ .request-list) {
@@ -363,6 +371,19 @@ main > section > h2:has(+ .notices > li:not(.read)) {
 .notices li.read button { color: var(--muted); }
 .notices li.read b { font-size: 16px; font-weight: 600; }
 .notices li.read .grade { color: var(--muted); }
+.notices small strong { font: inherit; }
+@media screen and (width > 700px) {
+  .notices small strong {
+    color: var(--ink);
+    font-size: 17px;
+    font-weight: 680;
+  }
+  .notices li.read small strong {
+    color: var(--muted);
+    font-size: 16px;
+    font-weight: 600;
+  }
+}
 .page-head:has(+ .team-home) section { margin-top: 28px; }
 .page-head:has(+ .team-home) section > h2 { margin-bottom: 6px; }
 .todos button {
@@ -571,6 +592,40 @@ main .call-summary .figure > figcaption { margin-bottom: 12px; font-size: 16px; 
 }
 
 /* AI가 주고받은 글 */
+.dialog-body .call-details {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0 0 18px;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.call-details > div {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  min-width: 0;
+}
+.call-details dt { color: var(--muted); white-space: nowrap; }
+.call-details dd {
+  margin: 0;
+  color: var(--ink);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+@media screen and (max-width: 700px) {
+  .dialog-body .call-details {
+    gap: 6px;
+    margin-bottom: 14px;
+    font-size: 13px;
+  }
+  .call-details > div {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+  }
+}
 dialog pre {
   max-width: 100%;
   margin: 8px 0 22px;
@@ -886,6 +941,13 @@ dialog pre:last-child { margin-bottom: 0; }
 }
 
 .case-filter-toggle { display: none; }
+.case-list .case-mine { min-height: 46px; }
+.case-list .case-mine[aria-pressed=true] {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--bg);
+  font-weight: 700;
+}
 
 @media screen {
   main:has(> .case-list) { row-gap: 20px; }

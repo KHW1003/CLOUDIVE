@@ -40,7 +40,6 @@ type Props = {
 }
 
 const LABELS = {
-  day: ['이 날', '전날', '7일 전'],
   month: ['이번 달', '지난달'],
   period: ['고른 기간', '견줄 기간'],
 }
@@ -50,7 +49,23 @@ export function CostsView(props: Props) {
   const { mode, by, date } = query
   const day = mode === 'day'
   const { now: a, before: b } = periods
-  const labels = LABELS[day ? 'day' : query.periods ? 'period' : 'month']
+  const labels = day
+    ? [monthDay(date), '전날', '7일 전']
+    : LABELS[query.periods ? 'period' : 'month']
+  const tableLabels = day
+    ? labels
+    : [`${monthDay(a.from)}~\n${monthDay(a.to)}`, labels[1]!]
+  const heatRows = heat
+    .map((row) => ({
+      row,
+      sum: row.days.reduce((sum, day) => sum + day.cost, 0),
+    }))
+    .sort((x, y) =>
+      Number(x.row.name === '태그 없음') - Number(y.row.name === '태그 없음') ||
+      y.sum - x.sum ||
+      x.row.name.localeCompare(y.row.name, 'ko')
+    )
+    .map(({ row }) => row)
   // 기록이 없는 때는 어느 줄이나 null 이다. 0으로 보이지 않게 그 칸을 통째로 뺀다
   const has = labels.map((_, n) => props.rows.some((row) => row.values[n] != null))
   const rows = props.rows.map(({ name, values }) => ({
@@ -153,7 +168,7 @@ export function CostsView(props: Props) {
         {heat.length > 0 && (
           <Figure title="어느 팀이 언제 늘었나">
             <HeatGrid
-              rows={heat}
+              rows={heatRows}
               picked={day ? date : null}
               onPick={(picked) => change({ mode: 'day', date: picked })}
             />
@@ -189,7 +204,7 @@ export function CostsView(props: Props) {
             labels={{
               name: GROUP[by],
               compare: labels[1]!,
-              values: labels.filter((_, n) => has[n]),
+              values: tableLabels.filter((_, n) => has[n]),
               change: `${labels[1]!} 대비`,
             }}
             rows={rows}

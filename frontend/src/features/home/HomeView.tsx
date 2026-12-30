@@ -1,5 +1,6 @@
 /** S-02 홈의 모양. 값을 받아서 그리기만 한다 */
-import type { ReactNode } from 'react'
+import { useRef, type ReactNode } from 'react'
+import { CityJump } from '@/components/CityJump'
 import { SmallLine } from '@/components/charts/DayLine'
 import { RuleChart, type Rules, type RuleSpot } from '@/components/charts/RuleChart'
 import { GradeLabel } from '@/components/Labels'
@@ -35,6 +36,7 @@ type Props = {
 }
 
 export function HomeView({ items, spots, rules, action, city }: Props) {
+  const listHeading = useRef<HTMLHeadingElement>(null)
   const top = items[0]
   if (!top) {
     return city(
@@ -55,12 +57,20 @@ export function HomeView({ items, spots, rules, action, city }: Props) {
             {top.team && `${teamName(top.team)}의 `}
             {top.service} 비용이 한 주 {cost(top.average)}에서 {withTo(cost(top.recent))} 늘었습니다.
           </p>
-          {action && <div className="acts">{action}</div>}
+          <div className="acts">
+            {action}
+            <CityJump target={listHeading}>
+              확인할 비용 {items.length}건
+              <span className="sr-only"> 목록과 알림 기준 그래프로 이동</span>
+            </CityJump>
+          </div>
         </>,
       )}
       <div className="split">
         <section>
-          <h2>확인할 비용 {items.length}건</h2>
+          <h2 ref={listHeading} className="city-jump-target" tabIndex={-1}>
+            확인할 비용 {items.length}건
+          </h2>
           <ol className="todo">
             {items.map((item) => (
               <li key={`${item.project}/${item.service}`}>
