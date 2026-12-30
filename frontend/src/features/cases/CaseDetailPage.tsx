@@ -5,7 +5,9 @@ import { useNavigate, useParams } from 'react-router'
 import { api, take, type Schema } from '@/api/client'
 import { Empty, QueryView } from '@/components/PageState'
 import { showToast } from '@/components/toastStore'
-import { useRefresh } from '@/features/requests/useRequest'
+import { History } from '@/features/requests/parts'
+import { toHistory } from '@/features/requests/toRequest'
+import { useEvents, useRefresh } from '@/features/requests/useRequest'
 import { CaseView } from './CaseView'
 
 type CaseData = Schema['CaseOut']
@@ -45,6 +47,7 @@ function CaseDetail({ data }: { data: CaseData }) {
   const can = (action: string) => data.allowed_actions.includes(action)
   useOpen(data.id, can('open'))
   const write = useWriteRequest(data)
+  const events = useEvents(data.id)
 
   const { expected_cost, expected_low, expected_high, usage_ratio, cost_ratio } = numbers
   // 볼 수만 있는 사람에게는 목록으로 돌아가는 버튼을 준다
@@ -90,6 +93,7 @@ function CaseDetail({ data }: { data: CaseData }) {
       investigationNote={INVESTIGATION_NOTE[data.investigation.status]}
       status={status}
       foundOn={data.found_date}
+      history={events.data && <History items={toHistory(events.data.items)} />}
       pending={write.isPending}
       // 이상 아님으로 닫기(onDismiss)는 /api/cases/{id}/dismiss 가 올라온 다음에 잇는다
       onWrite={can('write_request') ? () => write.mutate() : undefined}
