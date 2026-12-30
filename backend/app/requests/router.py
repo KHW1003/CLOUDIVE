@@ -115,6 +115,12 @@ def close_request(request_id: int, body: ActionIn, user: Writer, db: DbSession) 
     return act(db, request_id, user, "close", body)
 
 
+@router.post("/requests/{request_id}/reassign")
+def reassign_request(request_id: int, body: ActionIn, user: Writer, db: DbSession) -> RequestOut:
+    """처리 불가로 회신한 부서 대신 다른 부서를 지정하도록 관리자에게 보낸다 (F-06-13)"""
+    return act(db, request_id, user, "reassign", body)
+
+
 @router.post("/requests/{request_id}/approve")
 def approve_request(request_id: int, body: ActionIn, user: Approver, db: DbSession) -> RequestOut:
     """승인하고 바로 받는 팀에 전달한다 (F-07-02)"""

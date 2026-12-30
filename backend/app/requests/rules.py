@@ -50,6 +50,7 @@ MOVES: dict[str, Move] = {
         needs_reason=True,
     ),
     "close": Move(Role.WRITER, {S.DONE_REPLY: S.CLOSED, S.UNABLE_REPLY: S.CLOSED}),
+    "reassign": Move(Role.WRITER, {S.UNABLE_REPLY: S.TEAM_WAIT}, NoticeKind.TEAM_NEEDED),
     "dismiss": Move(
         Role.WRITER,
         dict.fromkeys((*BEFORE_DELIVERY, S.UNABLE_REPLY, S.CANCELED), S.DISMISSED),

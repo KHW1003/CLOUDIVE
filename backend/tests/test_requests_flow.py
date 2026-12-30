@@ -146,6 +146,38 @@ def test_cancel_and_unable(make, act: Act) -> None:
     assert (reply["status"], reply["reply_note"]) == ("unable_reply", "우리 팀 서버가 아닙니다.")
 
 
+def test_reassign_to_other_team(make, act: Act, login, db: Session) -> None:
+    other = Team(code="chat", name="채팅팀")
+    db.add(other)
+    db.flush()
+    first = make("delivered", due=DAY)
+    act(Role.RECEIVER, first, "unable", "우리 팀 서버가 아닙니다.")
+
+    ended = act(Role.WRITER, first, "reassign").json()
+    # 옛 요청서는 회신을 받은 모습 그대로 남고, 더 손댈 수 없다
+    assert (ended["status"], ended["allowed_actions"]) == ("unable_reply", [])
+    assert act(Role.WRITER, first, "close").status_code == 409
+    case = db.get_one(Case, first.case_id)
+    assert (case.status, case.team_id, case.team_source) == ("team_wait", None, None)
+    last = db.scalars(select(Notification).order_by(Notification.id.desc())).first()
+    assert (last.kind, db.get_one(User, last.user_id).role) == ("team_needed", Role.ADMIN)
+
+    body = {"version": case.version, "team_id": other.id}
+    assert login(Role.ADMIN).post(f"/api/cases/{case.id}/team", json=body).status_code == 200
+    writer = login(Role.WRITER)
+    written = writer.post(f"/api/cases/{case.id}/requests", json={"version": case.version}).json()
+    second = writer.get(f"/api/requests/{written['request_id']}").json()
+    assert (second["request_no"], second["team"]["name"]) == (2, "채팅팀")
+    # 회신했던 팀에는 새 요청서가 보이지 않고, 자기가 회신한 것은 그대로 보인다
+    receiver = login(Role.RECEIVER)
+    assert receiver.get(f"/api/requests/{second['id']}").status_code == 404
+    assert receiver.get(f"/api/requests/{first.id}").json()["status"] == "unable_reply"
+
+
+def test_reassign_only_after_unable(make, act: Act) -> None:
+    assert act(Role.WRITER, make("done_reply", due=DAY), "reassign").status_code == 409
+
+
 @pytest.mark.parametrize(
     ("status", "role", "action", "text"),
     [
@@ -175,6 +207,7 @@ def test_complete_needs_start(make, act: Act) -> None:
         ("revise", Role.WRITER),
         ("cancel", Role.WRITER),
         ("close", Role.WRITER),
+        ("reassign", Role.WRITER),
         ("approve", Role.APPROVER),
         ("reject", Role.APPROVER),
         ("start", Role.RECEIVER),

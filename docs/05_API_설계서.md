@@ -2,7 +2,7 @@
 
 | 항목 | 내용 |
 |---|---|
-| 문서 버전 | 1.18 |
+| 문서 버전 | 1.19 |
 | 작성일 | 2026-12-23 |
 | 작성 | 해원 |
 | 검토 | 목산, 세환, 채은 |
@@ -102,6 +102,7 @@
 | `unable` | 처리 불가 | 받는 팀 | `delivered` `in_progress` → `unable_reply` |
 | `cancel` | 취소 | 그 요청서를 쓴 작성자 | `delivered` `in_progress` → `canceled` |
 | `close` | 확인하고 닫기 | 작성자 | `done_reply` `unable_reply` → `closed` |
+| `reassign` | 확인 부서 다시 지정 | 작성자 | `unable_reply` → `team_wait`. 건의 확인 부서를 비우고, 그 요청서는 `unable_reply`로 끝난다 |
 | `dismiss` | 이상 아님으로 닫기 | 작성자 | 전달되기 전 모든 상태, `unable_reply` `canceled` → `dismissed` |
 
 이 표는 `change_status` 함수 안에 표 하나로 넣는다. 다른 곳에 상태 규칙을 또 쓰지 않는다.
@@ -168,6 +169,7 @@
 | POST | `/api/requests/{id}/revise` | 다시 고치기, 반려된 것 고쳐 쓰기 | 작성자 | F-06-06, F-06-07 | 채은 | 1 |
 | POST | `/api/requests/{id}/cancel` | 이유를 적어 취소 | 작성자 | F-06-08 | 채은 | 1 |
 | POST | `/api/requests/{id}/close` | 회신을 확인하고 닫기 | 작성자 | F-06-09 | 채은 | 1 |
+| POST | `/api/requests/{id}/reassign` | 처리 불가 회신을 받고 확인 부서를 다시 지정하게 하기 | 작성자 | F-06-13 | 목산 | 1 |
 | POST | `/api/requests/{id}/approve` | 승인하고 바로 전달 | 승인자 | F-07-02 | 채은 | 1 |
 | POST | `/api/requests/{id}/reject` | 이유를 적어 반려 | 승인자 | F-07-03 | 채은 | 1 |
 | POST | `/api/requests/{id}/approver-edit` | 문장 고치기. 숫자, 팀, 기한은 받지 않는다 | 승인자 | F-07-04 | 채은 | 2 |
@@ -612,3 +614,4 @@ frontend/src/
 | 1.16 | 2026-12-30 | 요청서 목록에 `title` `author` `increase_amount` `waiting_since`를 더하고, 이력의 응답을 적음(4.9). 승인함에 증가액, 쓴 사람, 기다린 날을 보여 주기 위해서다 |
 | 1.17 | 2026-12-30 | 담당 팀 지정(4.10)이 받는 값과 주는 값을 적음 |
 | 1.18 | 2026-12-30 | "담당 팀"을 "확인 부서"로 바꿈. 책임이 정해진 팀이 아니라 확인을 요청하는 곳이기 때문이다. **팀 동의 전** |
+| 1.19 | 2026-12-30 | (2.4, 3.4) 처리 불가 회신을 받으면 확인 부서를 다시 지정할 수 있게 함. **팀 동의 전** |
