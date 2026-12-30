@@ -62,6 +62,13 @@ def test_compliance(add, login) -> None:
     }
 
 
+@pytest.mark.parametrize(("tagged", "untagged", "expected"), [(100, -10, 1), (-10, 100, 0)])
+def test_refunds_stay_between_0_and_1(add, login, tagged, untagged, expected) -> None:
+    add("web", "show", "prod", tagged, 1)
+    add("lake", None, None, untagged, 1)
+    assert login(Role.WRITER).get("/api/tags/compliance").json()["by_cost"] == expected
+
+
 def test_no_costs(add, login) -> None:
     body = login(Role.WRITER).get("/api/tags/compliance").json()
     assert body == {"by_cost": None, "by_line": None, "projects": []}
