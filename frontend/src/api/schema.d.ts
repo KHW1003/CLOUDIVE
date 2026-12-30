@@ -1071,6 +1071,7 @@ export interface components {
             /** Version */
             version: number;
             status: components["schemas"]["CaseStatus"];
+            grade: components["schemas"]["Grade"];
             /** Title */
             title: string;
             /** Project Id */
@@ -1110,6 +1111,8 @@ export interface components {
             waiting_since: string | null;
             /** Reject Reason */
             reject_reason: string | null;
+            /** Cancel Reason */
+            cancel_reason: string | null;
             /** Reply Note */
             reply_note: string | null;
             /** Versions */
