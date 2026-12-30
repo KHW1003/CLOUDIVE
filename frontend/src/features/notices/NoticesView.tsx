@@ -14,6 +14,7 @@ const LOOK = {
   returned: 'return',
   reply: 'reply',
   overdue: 'clock',
+  system: 'table',
 } as const satisfies Record<string, IconName>
 
 export type Notice = {
