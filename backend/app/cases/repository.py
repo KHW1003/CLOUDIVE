@@ -1,0 +1,73 @@
+from collections.abc import Sequence
+
+from sqlalchemy import Row, func, select
+from sqlalchemy.orm import Session, joinedload
+
+from app.ai.models import Investigation
+from app.cases.models import Case
+from app.cases.schemas import CaseFilter
+from app.common.codes import Grade
+from app.detection.models import DetectionResult
+from app.detection.repository import FINISHED
+
+
+def find_cases(
+    db: Session, where: CaseFilter, offset: int, limit: int
+) -> tuple[Sequence[Row], int]:
+    """조건에 맞는 (건, 최근 7일 비용, 증가율, 마지막 조사 상태)와 전체 수."""
+    conditions = _conditions(where)
+    investigation = (
+        select(Investigation.status)
+        .where(Investigation.case_id == Case.id)
+        .order_by(Investigation.id.desc())
+        .limit(1)
+        .scalar_subquery()
+    )
+    orders = {
+        # 경고 먼저, 같은 등급이면 증가액이 큰 순서 (F-04-01)
+        "grade": (Case.grade != Grade.WARNING, Case.increase_amount.desc()),
+        "oldest": (Case.found_date,),
+    }
+    rows = db.execute(
+        select(Case, DetectionResult.recent_cost, DetectionResult.increase_rate, investigation)
+        .join(DetectionResult, DetectionResult.id == Case.result_id)
+        .where(*conditions)
+        # 값이 같은 건이 쪽을 넘길 때 빠지거나 겹치지 않게 id 로 순서를 정한다
+        .order_by(*orders[where.sort], Case.id)
+        .offset(offset)
+        .limit(limit)
+        .options(joinedload(Case.team))
+    ).all()
+    return rows, db.scalar(select(func.count()).select_from(Case).where(*conditions))
+
+
+def count_open(db: Session) -> Sequence[Row]:
+    keys = (Case.status, Case.kind, Case.grade)
+    return db.execute(
+        select(*keys, func.count().label("count"))
+        .where(Case.status.not_in(FINISHED))
+        .group_by(*keys)
+        # 경고, 주의, 안 쓰는 곳 순서로 그린다
+        .order_by(Case.grade.desc(), Case.kind.desc(), Case.status)
+    ).all()
+
+
+def _conditions(where: CaseFilter) -> list:
+    conditions = []
+    if where.state != "all":
+        is_finished = Case.status.in_(FINISHED)
+        conditions.append(is_finished if where.state == "closed" else ~is_finished)
+    for column, value in (
+        (Case.status, where.status),
+        (Case.grade, where.grade),
+        (Case.kind, where.kind),
+        (Case.team_id, where.team_id),
+        (Case.found_date, where.found_date),
+    ):
+        if value is not None:
+            conditions.append(column == value)
+    # DB 는 빈 글자(NUL)를 받지 않는다
+    if text := where.q.replace("\0", "").strip():
+        # % 와 _ 도 글자 그대로 찾는다
+        conditions.append(Case.project_id.icontains(text, autoescape=True))
+    return conditions

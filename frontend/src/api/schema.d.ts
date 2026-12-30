@@ -112,6 +112,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/cases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Cases
+         * @description 건 목록. 경고 먼저, 같은 등급이면 증가액이 큰 것부터.
+         */
+        get: operations["read_cases_api_cases_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/base-date/next": {
         parameters: {
             query?: never;
@@ -534,6 +554,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/cases/{case_id}/team": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Set Team
+         * @description 담당 팀을 모르는 건의 팀을 정한다. 이 건에만 쓰고 원래 태그는 바꾸지 않는다.
+         */
+        post: operations["set_team_api_cases__case_id__team_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -561,11 +601,60 @@ export interface components {
             /** Llm Enabled */
             llm_enabled: boolean;
         };
+        /** CaseItem */
+        CaseItem: {
+            /** Id */
+            id: number;
+            kind: components["schemas"]["CaseKind"];
+            grade: components["schemas"]["Grade"];
+            status: components["schemas"]["CaseStatus"];
+            /** Project Id */
+            project_id: string;
+            /** Service */
+            service: string;
+            team: components["schemas"]["NamedRef"] | null;
+            /** Recent Cost */
+            recent_cost: number;
+            /** Increase Amount */
+            increase_amount: number;
+            /** Increase Rate */
+            increase_rate: number | null;
+            /** Is Declining */
+            is_declining: boolean;
+            /**
+             * Investigation Status
+             * @enum {string}
+             */
+            investigation_status: "none" | "running" | "done" | "held" | "failed" | "disabled";
+            /**
+             * Found Date
+             * Format: date
+             */
+            found_date: string;
+        };
+        /**
+         * CaseKind
+         * @enum {string}
+         */
+        CaseKind: "increase" | "idle";
         /**
          * CaseStatus
          * @enum {string}
          */
         CaseStatus: "new" | "checked" | "team_wait" | "drafting" | "approval_wait" | "author_check" | "rejected" | "delivered" | "in_progress" | "done_reply" | "unable_reply" | "canceled" | "closed" | "dismissed";
+        /** CasesOut */
+        CasesOut: {
+            /** Items */
+            items: components["schemas"]["CaseItem"][];
+            /** Total */
+            total: number;
+            /** Page */
+            page: number;
+            /** Size */
+            size: number;
+            /** Open Counts */
+            open_counts: components["schemas"]["OpenCount"][];
+        };
         /** CheckOut */
         CheckOut: {
             /**
@@ -843,6 +932,14 @@ export interface components {
             increase_amount: number;
             /** Increase Rate */
             increase_rate: number | null;
+        };
+        /** OpenCount */
+        OpenCount: {
+            status: components["schemas"]["CaseStatus"];
+            kind: components["schemas"]["CaseKind"];
+            grade: components["schemas"]["Grade"];
+            /** Count */
+            count: number;
         };
         /** Page[RequestRowOut] */
         Page_RequestRowOut_: {
@@ -1143,6 +1240,18 @@ export interface components {
              */
             made_at: string;
         };
+        /** TeamIn */
+        TeamIn: {
+            /** Version */
+            version: number;
+            /** Team Id */
+            team_id?: number | null;
+        };
+        /** TeamSetOut */
+        TeamSetOut: {
+            team: components["schemas"]["NamedRef"];
+            status: components["schemas"]["CaseStatus"];
+        };
         /** TeamsOut */
         TeamsOut: {
             /** Items */
@@ -1428,6 +1537,55 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Default Response */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    read_cases_api_cases_get: {
+        parameters: {
+            query?: {
+                state?: "open" | "closed" | "all";
+                status?: components["schemas"]["CaseStatus"] | null;
+                grade?: components["schemas"]["Grade"] | null;
+                kind?: components["schemas"]["CaseKind"] | null;
+                team_id?: number | null;
+                found_date?: string | null;
+                q?: string;
+                sort?: "grade" | "oldest";
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CasesOut"];
+                };
             };
             /** @description Unprocessable Entity */
             422: {
@@ -2355,6 +2513,50 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ComplianceOut"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Default Response */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    set_team_api_cases__case_id__team_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                case_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TeamIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamSetOut"];
                 };
             };
             /** @description Unprocessable Entity */

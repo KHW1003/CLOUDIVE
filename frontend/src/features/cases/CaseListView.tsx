@@ -1,9 +1,10 @@
 /** S-04 건 목록. 경고 먼저, 같은 등급이면 많이 늘어난 것부터 */
-import { useId, useState } from 'react'
+import { useId, useRef, useState } from 'react'
 import { DataTable } from '@/components/DataTable'
 import { RowLink, Search, Seg, Select } from '@/components/Filters'
 import { GradeLabel } from '@/components/Labels'
 import { Figure, PageHead } from '@/components/PageHead'
+import { Loading } from '@/components/PageState'
 import { TurnBoxes, type TurnRow } from '@/components/charts/TurnBoxes'
 import { CASE_STATUS, GRADE, type CaseKind, type CaseStatus, type Grade } from '@/lib/codes'
 import { teamName, type Place } from '@/lib/cost'
@@ -34,27 +35,57 @@ export type CaseQuery = {
   status: '' | CaseStatus
   team: string
   text: string
+  /** 찾은 날. 화면에서 고르지 않고 알림에서 들어올 때만 채워진다 */
+  foundOn: string
 }
-export const ALL_OPEN: CaseQuery = { state: 'open', look: '', status: '', team: '', text: '' }
+export const ALL_OPEN: CaseQuery = {
+  state: 'open',
+  look: '',
+  status: '',
+  team: '',
+  text: '',
+  foundOn: '',
+}
 
 type Props = {
   query: CaseQuery
   onChange: (query: CaseQuery) => void
   /** 조건에 맞는 건 */
   rows: CaseRow[]
+  /** 새 조건으로 불러오는 중. 앞 조건의 건을 보여 주지 않는다 */
+  loading?: boolean
   /** 거르기 전, 끝나지 않은 건의 수와 차례 */
   open: { count: number; warnings: number; turns: TurnRow[] }
   /** 고를 수 있는 팀 */
   teams: string[]
   /** 닫은 건을 표 파일로 받는다 (F-04-03) */
   onDownload?: () => void
+  /** 한 쪽에 다 들어가면 비운다 */
+  page?: { now: number; last: number; onMove: (page: number) => void }
 }
 
-export function CaseListView({ query, onChange, rows, open, teams, onDownload }: Props) {
+export function CaseListView({
+  query,
+  onChange,
+  rows,
+  loading = false,
+  open,
+  teams,
+  onDownload,
+  page,
+}: Props) {
   const [filtersOpen, setFiltersOpen] = useState(false)
   const filtersId = useId()
+  const heading = useRef<HTMLHeadingElement>(null)
+  // 쪽을 넘기면 목록의 처음으로 돌아간다
+  const move = (to: number) => {
+    page?.onMove(to)
+    heading.current?.focus()
+  }
   const set = (part: Partial<CaseQuery>) => onChange({ ...query, ...part })
-  const filterCount = [query.look, query.status, query.team, query.text].filter(Boolean).length
+  const filterCount = [query.look, query.status, query.team, query.text, query.foundOn].filter(
+    Boolean,
+  ).length
   const filtered = filterCount > 0
   const stateLabel = { open: '끝나지 않은 건', closed: '끝난 건', all: '전체' }[query.state]
   return (
@@ -83,7 +114,9 @@ export function CaseListView({ query, onChange, rows, open, teams, onDownload }:
         }
       />
       <section className="case-list">
-        <h2>건 목록</h2>
+        <h2 ref={heading} tabIndex={-1}>
+          건 목록
+        </h2>
         <button
           type="button"
           className="case-filter-toggle"
@@ -138,13 +171,20 @@ export function CaseListView({ query, onChange, rows, open, teams, onDownload }:
             ]}
           />
           <Search label="프로젝트 이름 찾기" value={query.text} onChange={(text) => set({ text })} />
+          {query.foundOn && (
+            <button type="button" className="small-button" onClick={() => set({ foundOn: '' })}>
+              {monthDay(query.foundOn)}에 찾은 건만 보는 중, 모두 보기
+            </button>
+          )}
           {onDownload && query.state === 'closed' && (
             <button type="button" className="small-button last" onClick={onDownload}>
               표 파일로 받기
             </button>
           )}
         </div>
-        {rows.length === 0 ? (
+        {loading ? (
+          <Loading />
+        ) : rows.length === 0 ? (
           <div className="none">
             <p>
               {filtered
@@ -209,7 +249,9 @@ export function CaseListView({ query, onChange, rows, open, teams, onDownload }:
                     <span className="two-lines mobile-split">
                       <b>{costChange(row.change)}</b>
                       <small className="mobile-detail">
-                        {row.rate === null ? '새 비용' : `${rate(row.rate)} 증가`}
+                        {row.rate === null
+                          ? '새 비용'
+                          : `${rate(Math.abs(row.rate))} ${row.rate < 0 ? '감소' : '증가'}`}
                         {row.falling && ', 줄어드는 중'}
                       </small>
                     </span>
@@ -231,6 +273,29 @@ export function CaseListView({ query, onChange, rows, open, teams, onDownload }:
               { label: '찾은 날', mobile: 'detail', number: true, cell: (row) => monthDay(row.foundOn) },
             ]}
           />
+        )}
+        {page && !loading && (
+          <nav className="tools" aria-label="쪽 넘기기" style={{ marginTop: 18 }}>
+            <button
+              type="button"
+              className="small-button"
+              disabled={page.now === 1}
+              onClick={() => move(page.now - 1)}
+            >
+              이전
+            </button>
+            <span>
+              {page.last}쪽 가운데 {page.now}쪽
+            </span>
+            <button
+              type="button"
+              className="small-button"
+              disabled={page.now === page.last}
+              onClick={() => move(page.now + 1)}
+            >
+              다음
+            </button>
+          </nav>
         )}
       </section>
     </>
