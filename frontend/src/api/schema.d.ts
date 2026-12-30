@@ -384,6 +384,8 @@ export interface components {
             found: number | null;
             /** No Team */
             no_team: number | null;
+            /** Raised */
+            raised: number | null;
         };
         /** DevLoginIn */
         DevLoginIn: {

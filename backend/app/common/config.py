@@ -27,6 +27,10 @@ class Config(BaseSettings):
 
     data_dir: Path = Path("_private/data")
     model_dir: Path = Path("_private/models")
+    # 탐지에 쓰는 모델. 실행되지 않으면 그날은 통계 기준(stat)으로 판단한다
+    detection_model: Literal["stat", "lightgbm", "chronos3", "iforest"] = "stat"
+    # 모델 채점의 결과와 판정 화면 (docs/08)
+    score_dir: Path = Path("_private/scores")
 
     # seed-dev 로 만드는 계정의 비밀번호. 비우면 임시 로그인만 쓸 수 있다
     demo_password: SecretStr | None = None

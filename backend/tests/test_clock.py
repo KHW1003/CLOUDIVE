@@ -13,6 +13,7 @@ from app.clock import next_day
 from app.clock.models import AppState
 from app.clock.repository import CASE_TABLES, DATE_LOCK
 from app.common.codes import DataKind, Role
+from app.common.config import get_config
 from app.common.db import Base, get_engine
 from app.common.errors import ApiError
 from app.costs.models import CostDaily
@@ -137,6 +138,15 @@ def test_failure_undoes_everything(admin, db, monkeypatch, step) -> None:
     # "다시 실행"은 "다음 날"과 같다
     assert go_next(admin).json()["new_warnings"] == 1
     assert state(db).base_date == NEXT
+
+
+def test_fallback_is_told(admin, db, monkeypatch, tmp_path) -> None:
+    """모델 파일이 없으면 통계 기준으로 넘기고, 화면과 관리자에게 알린다."""
+    monkeypatch.setattr(get_config(), "detection_model", "lightgbm")
+    monkeypatch.setattr(get_config(), "model_dir", tmp_path)
+    body = go_next(admin).json()
+    assert (body["new_warnings"], body["used_fallback"]) == (1, True)
+    assert set(db.scalars(select(Notification.kind))) == {"warning", "system_failed"}
 
 
 def test_failed_investigation_keeps_the_day(admin, db, monkeypatch) -> None:

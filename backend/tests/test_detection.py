@@ -1,8 +1,9 @@
 """탐지 결과와 건을 DB 에 저장하는 것 (명세서 5.2). 값은 모두 지어낸 것이다."""
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from datetime import date, timedelta
 from decimal import Decimal
+from pathlib import Path
 
 import pytest
 from sqlalchemy import func, select
@@ -10,12 +11,15 @@ from sqlalchemy.orm import Session
 
 from app.auth.models import Team
 from app.cases.models import Case, CaseTeamShare
+from app.cli import seed_dev
 from app.clock.models import AppState
+from app.common.config import get_config
 from app.costs.models import CostDaily
 from app.data.models import LoadRun
-from app.detection import service
+from app.detection import chosen, service
 from app.detection.models import DetectionResult, DetectionRun
 from app.detection.service import backfill, detect, update_cases
+from app.notices.models import Notification
 
 DAY = date(2026, 11, 20)
 Spend = Callable[..., None]
@@ -224,3 +228,79 @@ def test_backfill(db: Session, spend: Spend) -> None:
     assert {(run.kind, run.status) for run in runs} == {("backfill", "done")}
     # 숫자만 저장하고 건은 만들지 않는다
     assert (count(db, DetectionResult), count(db, Case)) == (35, 0)
+
+
+@pytest.fixture
+def use_model(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Iterator[Callable[..., Path]]:
+    """모델을 고르고, 배운 모델을 넣어 둘 빈 폴더를 돌려준다."""
+
+    def clear() -> None:
+        get_config.cache_clear()
+        chosen._load_engine.cache_clear()
+
+    def run(name: str) -> Path:
+        monkeypatch.setenv("DETECTION_MODEL", name)
+        monkeypatch.setenv("MODEL_DIR", str(tmp_path))
+        clear()
+        return tmp_path / "synthetic"
+
+    yield run
+    monkeypatch.undo()
+    clear()
+
+
+@pytest.mark.parametrize("name", ["stat", "lightgbm", "chronos3", "iforest"])
+def test_every_model_runs_the_same_flow(
+    db: Session, spend: Spend, events: list[str], use_model, name: str
+) -> None:
+    pytest.importorskip("numpy")
+    from app.detection.engines import save
+    from tests.fake_costs import DAYS, make_costs
+    from tests.test_engines import get_engine
+
+    engine = get_engine(name)
+    engine.fit(make_costs(), DAYS - 1)
+    save(engine, use_model(name))
+    spend(-100, -7, 10)
+    spend(-6, 0, 20)
+    spend(-100, 0, 10, project="채팅")
+    spend(-3, 0, 10, project="새 비용")
+    run_id = run_day(db, 0)
+
+    run = db.get_one(DetectionRun, run_id)
+    assert run.model_name == name
+    assert (run.used_fallback, run.error_message) == (False, None)
+    results = {row.project_id: row for row in db.scalars(select(DetectionResult))}
+    assert {name: row.is_over for name, row in results.items()} == {
+        "결제": True,
+        "채팅": False,
+        "새 비용": True,
+    }
+    assert results["결제"].expected_cost is not None
+    assert {(case.project_id, case.grade) for case in db.scalars(select(Case))} == {
+        ("결제", "warning"),
+        ("새 비용", "warning"),
+    }
+    assert events == ["found", "found"]
+
+
+def test_broken_model_falls_back_to_stat(db: Session, spend: Spend, use_model) -> None:
+    seed_dev(db)
+    # 배운 모델이 없는 폴더라 실행되지 않는다
+    use_model("lightgbm")
+    spend(-60, -7, 10)
+    spend(-6, 0, 15)
+    run = db.get_one(DetectionRun, run_day(db, 0))
+    assert (run.status, run.model_name, run.used_fallback) == ("done", "lightgbm", True)
+    assert run.error_message.startswith("lightgbm: ")
+    assert db.scalars(select(Case)).one().grade == "warning"
+    assert db.scalars(select(Notification.kind)).one() == "system_failed"
+
+
+def test_backfill_does_not_notify(db: Session, spend: Spend, use_model) -> None:
+    seed_dev(db)
+    use_model("lightgbm")
+    spend(-60, 0, 10)
+    detect(db, DAY, kind="backfill")
+    assert db.scalars(select(DetectionRun)).one().used_fallback is True
+    assert count(db, Notification) == 0
