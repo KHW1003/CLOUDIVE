@@ -9,6 +9,7 @@ import { CostsView, type CostGroup, type CostQuery } from '@/features/costs/Cost
 import { DataView, type QualityCheck } from '@/features/data/DataView'
 import { HomeView } from '@/features/home/HomeView'
 import { ReportView } from '@/features/reports/ReportView'
+import { writeSummary } from '@/features/reports/summary'
 import { ApprovalsView } from '@/features/requests/ApprovalsView'
 import { InboxView } from '@/features/requests/InboxView'
 import type { ActionRequest } from '@/features/requests/parts'
@@ -17,7 +18,7 @@ import { TagsView } from '@/features/tags/TagsView'
 import { NO_TAG, type CaseStatus } from '@/lib/codes'
 import { teamName } from '@/lib/cost'
 import { addDays, daysBetween } from '@/lib/date'
-import { cost, costChange, monthDay, quantity, rate, unitPrice } from '@/lib/format'
+import { cost, monthDay, quantity, unitPrice } from '@/lib/format'
 import { withTo } from '@/lib/particle'
 import {
   cityDays,
@@ -518,28 +519,24 @@ function MonthReport({ story }: { story: Story }) {
   const [picked, setPicked] = useState('2026-05')
   const { now: may, before: april, madeOn, month } = MONTHS.find(({ value }) => value === picked)!
   const rows = groupBy(SPOTS, 'team', (part) => [sum(part, ...may), sum(part, ...april)])
-  const total = (at: number) => rows.reduce((all, row) => all + row.values[at]!, 0)
-  const change = (row: (typeof rows)[number]) => row.values[0]! - row.values[1]!
-  const most = rows
-    .filter((row) => row.name !== NO_TAG && change(row) > 0)
-    .sort((a, b) => change(b) - change(a))
-    .slice(0, 3)
-    .map((row) => `${row.name}(${costChange(change(row))})`)
+  const total = rows.reduce((all, row) => all + row.values[0]!, 0)
   const untagged = rows.find((row) => row.name === NO_TAG)!.values[0]! + 2320
   return (
     <ReportView
-      month={month}
+      month={picked}
       madeOn={madeOn}
       months={MONTHS.map(({ value, label }) => ({ value, label }))}
       onMonth={setPicked}
       days={daily(SPOTS, ...may)}
       rows={rows}
-      summary={
-        `${month}월 총비용은 ${withTo(cost(total(0)))} ${month - 1}월보다 ${cost(Math.abs(total(0) - total(1)))} ` +
-        `${total(0) < total(1) ? '줄었습니다' : '늘었습니다'}. ` +
-        (most.length ? `가장 많이 늘어난 팀은 ${most.join(', ')}입니다. ` : '늘어난 팀은 없습니다. ') +
-        `태그가 모두 붙은 비용은 ${rate(1 - untagged / total(0))}입니다.`
-      }
+      services={groupBy(SPOTS, 'service', (part) => [sum(part, ...may), sum(part, ...april)])}
+      summary={writeSummary({
+        now: `${month}월`,
+        before: `${month - 1}월`,
+        rows,
+        tagged: 1 - untagged / total,
+      })}
+      byAi
       onRemake={
         story.role === 'writer'
           ? () => showToast('요약을 다시 만들었습니다. 이전 요약도 남아 있습니다.')
