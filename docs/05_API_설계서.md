@@ -2,7 +2,7 @@
 
 | 항목 | 내용 |
 |---|---|
-| 문서 버전 | 1.12 |
+| 문서 버전 | 1.14 |
 | 작성일 | 2026-12-23 |
 | 작성 | 해원 |
 | 검토 | 목산, 세환, 채은 |
@@ -206,7 +206,8 @@
 | GET | `/api/llm-calls/{id}` | 보낸 글과 받은 글 | 관리자 | F-12-01 | 세환 | 1 |
 | GET | `/api/llm-usage` | 날짜별 호출 수, 토큰, 비용 합계 | 관리자 | F-12-02 | 세환 | 1 |
 
-- `POST /api/base-date/next`는 화면이 보고 있던 기준일을 `{"base_date": "2026-11-20"}`으로 보낸다. 그새 바뀌었으면 409다. 두 번 눌러도 이틀이 넘어가지 않는다.
+- `POST /api/base-date/next`는 화면이 보고 있던 기준일을 `{"base_date": "2026-11-20"}`으로 보낸다. 그새 바뀌었으면 409다. 두 번 눌러도 이틀이 넘어가지 않는다. 이때 `code`는 `already_handled`이고 문구는 "기준일이 이미 바뀌었습니다. 화면을 새로 고침해 주십시오."다 [제안].
+- `POST /api/base-date/reset`은 받는 값과 돌려주는 값이 없다(204). 제공 데이터면 403 `forbidden`이고 문구는 "가상 데이터에서만 되돌릴 수 있습니다."다 [제안]. 다음 날로 넘기는 중이면 `busy`다.
 - 탐지에 실패하면 기준일이 그대로이므로 "다시 실행"은 "다음 날"과 같은 일이다. 그래서 API를 따로 두지 않는다.
 
 ### 3.7 설정
@@ -402,6 +403,9 @@
 {"base_date": "2026-11-21", "new_warnings": 1, "new_cautions": 3, "used_fallback": false}
 ```
 
+- `new_warnings`는 그날 경고가 된 건이다. 주의에서 경고로 오른 건도 센다. `new_cautions`는 그날 처음 찾은 주의다. 둘 다 알림을 보내는 건과 같다.
+- `used_fallback`은 모델이 안 돼서 통계 기준을 썼으면 참이다.
+
 ### 4.8 `GET /api/city`
 
 ```json
@@ -437,7 +441,7 @@
 
 | API | 담는 값 |
 |---|---|
-| `GET /api/tags/compliance` | `by_cost` `by_line` `projects`(`project_id`, 빠진 태그 `missing`(`team` `env`), 최근 28일의 태그 없는 비용 `recent_cost`). 28일에 기록이 없으면 비율은 `null` |
+| `GET /api/tags/compliance` | `by_cost` `by_line` `projects`(`project_id`, 빠진 태그 `missing`(`team` `env`), 최근 28일의 태그 없는 비용 `recent_cost`). 28일에 기록이 없으면 비율은 `null`. 환불 때문에 벗어나도 `by_cost`는 0과 1 사이로 막는다 |
 | `GET /api/cases/{id}/tag-suggestions` | `team` `confidence` `reason`. `reason`은 AI가 아니라 코드가 만든 한 문장이고, 첫째 추천에만 있다 |
 | `GET /api/reports/{month}` | `months`(고를 수 있는 달, 새로운 것부터) `made_on` `daily`(그달의 하루 비용) `teams`(`cost`, 지난달 `previous`) `tag_by_cost` `summary`(`text`, `made_at`) |
 | `POST /api/settings/preview` | `{"current": {"warning": 2, "caution": 3}, "next": {"warning": 1, "caution": 4}}` |
@@ -452,14 +456,14 @@
     {"source": "raw", "check_code": "unreadable", "item_count": 3, "action": "excluded"}
   ],
   "totals": {"raw": 5000, "mart": 5020, "difference": 20},
-  "detection": {"base_date": "2026-11-20", "status": "done", "found": 3, "no_team": 1}
+  "detection": {"base_date": "2026-11-20", "status": "done", "found": 3, "no_team": 1, "raised": 1}
 }
 ```
 
 - `load`와 `checks`는 마지막으로 성공한 적재의 것이다. 그 뒤에 실패한 적재가 있으면 `failed_at`에 시각이 있고, 데이터는 그대로다.
 - `raw_rows`와 `mart_rows`는 넣은 줄 수다. 읽은 줄 수는 여기에 `excluded`의 `item_count`를 더한 것이다.
 - `totals`는 기준일까지의 합계다. `source`가 `both`인 `cost_mismatch`는 맞지 않는 조합의 수다.
-- `found`는 그날 새로 찾은 건, `no_team`은 그 가운데 담당 팀을 모르는 건이다. 미리 계산한 날(`backfill`)이나 탐지가 실패했을 때는 둘 다 `null`이다.
+- `found`는 그날 새로 찾은 건, `no_team`은 그 가운데 담당 팀을 모르는 건이다. `raised`는 전에 찾은 주의 가운데 그날 경고로 올라간 건이고 `found`에는 들어가지 않는다. 미리 계산한 날(`backfill`)이나 탐지가 실패했을 때는 셋 다 `null`이다.
 - 적재 전이면 404(`not_found`)와 "적재한 데이터가 없습니다."를 준다.
 
 ## 5. 팀원끼리 부르는 함수
@@ -490,7 +494,7 @@ def get_base_date(db) -> date
 | `notify` | 받을 사람을 `kind`로 찾는다. 같은 알림이 이미 있으면 아무 일도 하지 않는다. 새로 넣은 수를 돌려준다 |
 | `call_llm` | 보내기 전에 두 민감 ID가 있는지 확인한다. 숫자가 다르면 한 번 다시 부른다. 1분이 지나면 `LlmFailed`, 꺼 두었으면 `LlmDisabled`를 낸다. 호출 기록은 앞의 일이 취소돼도 남긴다 |
 
-**저장을 끝내는 곳(commit)은 API 쪽 한 곳이다.** 위 함수는 `db`를 받아 쓰기만 하고 끝내지 않는다. 그래야 중간에 실패하면 모두 되돌릴 수 있다. 예외는 둘이다. `call_llm`은 호출 기록을, 명령으로 도는 `load_data`는 실패한 기록을 남기려고 스스로 저장한다.
+**저장을 끝내는 곳(commit)은 API 쪽 한 곳이다.** 위 함수는 `db`를 받아 쓰기만 하고 끝내지 않는다. 그래야 중간에 실패하면 모두 되돌릴 수 있다. 예외는 셋이다. `call_llm`은 호출 기록을, 명령으로 도는 `load_data`와 `run_next_day`는 실패한 기록을 남기려고 스스로 저장한다.
 
 ### 5.2 기준일이 넘어갈 때
 
@@ -519,7 +523,7 @@ def get_base_date(db) -> date
 |---|---|---|---|
 | `python -m app.cli make-sample` | 가상 데이터 만들기 | 목산 | F-20-01 |
 | `python -m app.cli load` | 점검하고 적재하기. 경로는 환경변수로 받는다 | 목산 | F-20-01 |
-| `python -m app.cli next-day` | 다음 날로 넘기고 탐지. 서버의 예약 실행이 매일 오전 6시에 부른다 | 해원 | F-20-02 |
+| `python -m app.cli next-day` | 다음 날로 넘기고 탐지. 서버의 예약 실행이 매일 오전 6시에 부른다. 알림은 설정한 알림 시각부터 보인다 | 해원 | F-20-02 |
 | `python -m app.cli backfill` | 시작일까지 35일을 미리 탐지 | 해원 | F-20-02 |
 | `python -m app.cli seed-dev` | 개발용 팀, 역할별 계정, 기준일 넣기. 배포한 서버에서는 실행되지 않는다 | 해원 | |
 | `python -m app.cli export-openapi` | 화면이 쓰는 타입의 바탕이 되는 API 설명 파일 만들기 | 해원 | |
@@ -600,3 +604,5 @@ frontend/src/
 | 1.10 | 2026-12-29 | 스스로 저장하는 함수에 `load_data`를 더함(5.1) |
 | 1.11 | 2026-12-29 | `complete`는 `in_progress`에서만 할 수 있게 고침(2.4). "처리 기한"을 "회신 기한"으로 고침 |
 | 1.12 | 2026-12-29 | 홈의 브리핑에 `cause_code` 추가(4.2). 해결 방법을 고르는 데 쓴다. **팀 동의 전** |
+| 1.13 | 2026-12-29 | 데이터 관리에 그날 경고로 올라간 건 `raised`를 더함(4.11). 준수율 `by_cost`를 0과 1 사이로 막음(4.10) |
+| 1.14 | 2026-12-30 | 다음 날과 되돌리기를 만들면서 정한 것을 적음: 기준일이 그새 바뀌었을 때와 제공 데이터에서 되돌릴 때의 문구, 응답의 두 건수가 세는 것(3.6, 4.7). 스스로 저장하는 함수에 `run_next_day`를 더함(5.1) |

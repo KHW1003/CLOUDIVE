@@ -1,4 +1,4 @@
-"""탐지 (담당 해원). 계산은 rules.py, 예상 범위는 stat.py 에 있다."""
+"""탐지 (담당 해원). 계산은 rules.py, 모델은 chosen.py 에 있다."""
 
 from dataclasses import asdict
 from datetime import UTC, date, datetime, timedelta
@@ -8,10 +8,11 @@ from sqlalchemy.orm import Session
 
 from app.cases.models import Case
 from app.clock.repository import find_app_state
-from app.common.codes import CaseKind, EventType, Grade, RunStatus
+from app.common.codes import CaseKind, EventType, Grade, NoticeKind, RunStatus
 from app.common.errors import ApiError
-from app.detection import repository, rules, stat
+from app.detection import chosen, repository, rules
 from app.detection.models import DetectionResult, DetectionRun
+from app.notices.service import notify
 from app.requests.service import add_event
 from app.settings.service import get_settings
 
@@ -30,7 +31,7 @@ def detect(db: Session, base_date: date, kind: str = "daily") -> int:
         base_date=base_date,
         kind=kind,
         status=RunStatus.RUNNING,
-        model_name=stat.NAME,
+        model_name=chosen.model_name(),
         settings_id=get_settings(db).id,
     )
     db.add(run)
@@ -40,11 +41,16 @@ def detect(db: Session, base_date: date, kind: str = "daily") -> int:
     days = [start + timedelta(days=n) for n in range(rules.NEEDED_DAYS)]
     first_days = repository.find_first_days(db, base_date)
     short_data = min(first_days.values(), default=base_date) > start
+    judged, run.error_message = chosen.judge_day(db, base_date, first_days)
+    run.used_fallback = run.error_message is not None
+    if run.used_fallback and kind == "daily":
+        notify(db, kind=NoticeKind.SYSTEM_FAILED, base_date=base_date)
     numbers = {
         pair: rules.measure(
             [costs.get(day, Decimal(0)) for day in days],
             short_data=short_data,
             short_pair=first_days[pair] > start,
+            **(judged[pair]._asdict() if pair in judged else {}),
         )
         for pair, costs in repository.find_daily_costs(db, start, base_date).items()
     }
@@ -63,6 +69,21 @@ def detect(db: Session, base_date: date, kind: str = "daily") -> int:
     run.finished_at = datetime.now(UTC)
     db.flush()
     return run.id
+
+
+def add_failed_run(db: Session, base_date: date, reason: str) -> None:
+    """되돌린 탐지가 실패했다는 기록. reason 에는 오류의 종류만 넣는다."""
+    db.add(
+        DetectionRun(
+            base_date=base_date,
+            kind="daily",
+            status=RunStatus.FAILED,
+            model_name=chosen.model_name(),
+            settings_id=get_settings(db).id,
+            error_message=reason,
+            finished_at=datetime.now(UTC),
+        )
+    )
 
 
 def update_cases(db: Session, run_id: int) -> None:

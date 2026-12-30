@@ -20,8 +20,3 @@ def get_base_date(db: Session) -> date:
 def send_reminders(db: Session, base_date: date) -> None:
     """경고 재알림과 회신 기한 알림 (F-20-05, 2단계)."""
     not_ready("해원", "send_reminders")
-
-
-def run_next_day(db: Session, seen_base_date: date | None = None) -> None:
-    """다음 날로 넘기고 탐지한다. 순서는 API 설계서 5.2 (F-20-02)."""
-    not_ready("해원", "run_next_day")

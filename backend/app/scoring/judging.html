@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<!-- 밖으로 아무것도 보내지 못하게 막는다 -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>상위 건 판정</title>
+<style>
+  body { max-width: 860px; margin: 32px auto; padding: 0 16px; font: 16px/1.6 "Malgun Gothic", sans-serif; color: #1c2430; }
+  h1 { font-size: 24px; } h2 { font-size: 18px; margin: 0; }
+  ul { padding-left: 20px; }
+  nav, .choices { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+  button { padding: 8px 16px; border: 1px solid #a9b4c2; border-radius: 8px; background: #fff; font: inherit; cursor: pointer; }
+  button[aria-pressed=true] { background: #1d4ed8; border-color: #1d4ed8; color: #fff; }
+  button:focus-visible { outline: 3px solid #93b4f8; }
+  article { margin: 20px 0; padding: 20px; border: 1px solid #d5dbe3; border-radius: 12px; }
+  .chart { position: relative; display: flex; align-items: flex-end; gap: 1px; height: 140px; border-bottom: 1px solid #a9b4c2; }
+  .chart i { flex: 1; background: #a9b4c2; } .chart i.recent { background: #d9480f; }
+  .chart hr { position: absolute; left: 0; right: 0; margin: 0; border: 0; border-top: 1px dashed #1c2430; }
+  .ends { display: flex; justify-content: space-between; color: #56616f; font-size: 14px; }
+</style>
+<h1>상위 건 판정</h1>
+<ul>
+  <li>담당 팀에 물어볼 만한 비용인지 한 건씩 고릅니다. 두 사람은 서로 보지 않고 따로 고릅니다.</li>
+  <li>막대는 하루 비용이고, 주황색이 최근 7일입니다. 점선은 앞 4주의 하루 평균(100)입니다.</li>
+  <li><b>이상이다</b>: 평소와 뚜렷하게 다르고 이유가 보이지 않습니다.</li>
+  <li><b>아니다</b>: 매주나 매달 반복되는 모양이거나, 늘어난 크기가 작습니다.</li>
+  <li><b>모르겠다</b>: 앞의 기록이 짧거나 비어 있어 판단할 수 없습니다.</li>
+  <li>화면을 찍거나 옮겨 적지 않습니다.</li>
+</ul>
+<nav id="people"></nav>
+<p id="status" role="status">판정하는 사람을 먼저 고릅니다.</p>
+<main id="list"></main>
+<button id="save" hidden>판정 저장</button>
+<script>
+const cases = /*CASES*/[];
+const PEOPLE = { first: "첫 번째 사람", second: "두 번째 사람", final: "함께 다시 보기" };
+const CHOICES = { yes: "이상이다", no: "아니다", unknown: "모르겠다" };
+// 창을 닫아도 남게 브라우저에 저장한다
+const PLACE = "judging-PAGE_MARK";
+const judged = JSON.parse(localStorage.getItem(PLACE)) || { page: "PAGE_MARK", first: {}, second: {}, final: {} };
+const $ = (id) => document.getElementById(id);
+let person = null;
+
+function make(tag, text, parent, className = "") {
+  const node = document.createElement(tag);
+  node.textContent = text;
+  node.className = className;
+  parent.append(node);
+  return node;
+}
+
+function isDone(who) {
+  return cases.every((one) => judged[who][one.number]);
+}
+
+function shownCases() {
+  if (person !== "final") return cases;
+  return cases.filter((one) => judged.first[one.number] !== judged.second[one.number]);
+}
+
+function showStatus() {
+  const shown = shownCases();
+  const left = shown.filter((one) => !judged[person][one.number]).length;
+  let text = `${PEOPLE[person]}: ${shown.length}건 가운데 ${left}건이 남았습니다.`;
+  if (person === "final") {
+    const same = Math.round((1 - shown.length / cases.length) * 100);
+    text = `두 사람이 같게 고른 비율은 ${same}%입니다. 다르게 고른 ${shown.length}건 가운데 ${left}건이 남았습니다.`;
+  }
+  $("status").textContent = text;
+  $("save").hidden = person !== "final" || left > 0;
+}
+
+function showChart(one, parent) {
+  const chart = make("div", "", parent, "chart");
+  chart.setAttribute("role", "img");
+  chart.setAttribute("aria-label", `앞 4주 평균보다 ${one.rate}% 늘어난 하루 비용 막대그래프`);
+  const top = Math.max(...one.bars, 110);
+  one.bars.forEach((bar, n) => {
+    const day = new Date(one.start + "T00:00:00Z");
+    day.setUTCDate(day.getUTCDate() + n);
+    const node = make("i", "", chart, n >= one.bars.length - 7 ? "recent" : "");
+    node.style.height = (Math.max(bar, 0) / top) * 100 + "%";
+    node.title = `${day.toISOString().slice(0, 10)} (${"일월화수목금토"[day.getUTCDay()]}) ${bar}`;
+  });
+  make("hr", "", chart).style.bottom = (100 / top) * 100 + "%";
+  const last = new Date(one.start + "T00:00:00Z");
+  last.setUTCDate(last.getUTCDate() + one.bars.length - 1);
+  const ends = make("div", "", parent, "ends");
+  make("span", one.start, ends);
+  make("span", last.toISOString().slice(0, 10), ends);
+}
+
+function show() {
+  $("list").replaceChildren();
+  for (const button of $("people").children) button.ariaPressed = button.value === person;
+  for (const one of shownCases()) {
+    const card = make("article", "", $("list"));
+    make("h2", `${one.number}번 · ${one.service}`, card);
+    make("p", `앞 4주 평균보다 ${one.rate}% 늘었고, 그날 늘어난 비용 전체의 ${one.share}%입니다.`, card);
+    showChart(one, card);
+    const choices = make("div", "", card, "choices");
+    for (const [value, label] of Object.entries(CHOICES)) {
+      const button = make("button", label, choices);
+      button.ariaPressed = judged[person][one.number] === value;
+      button.onclick = () => {
+        judged[person][one.number] = value;
+        localStorage.setItem(PLACE, JSON.stringify(judged));
+        for (const other of choices.children) other.ariaPressed = other === button;
+        showStatus();
+      };
+    }
+  }
+  showStatus();
+}
+
+for (const [value, label] of Object.entries(PEOPLE)) {
+  const button = make("button", label, $("people"));
+  button.value = value;
+  button.onclick = () => {
+    if (value === "final" && !(isDone("first") && isDone("second"))) {
+      $("status").textContent = "두 사람이 모두 고른 뒤에 볼 수 있습니다.";
+      return;
+    }
+    person = value;
+    show();
+  };
+}
+
+$("save").onclick = () => {
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(new Blob([JSON.stringify(judged)], { type: "application/json" }));
+  link.download = "judged.json";
+  link.click();
+};
+</script>
+</html>
