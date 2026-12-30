@@ -1,6 +1,6 @@
-/** S-14 설정 (담당 해원, 2단계) */
-import { Empty } from '@/components/PageState'
+/** S-14 설정 (담당 해원, 2단계). 알림 기준과 화면 모드는 저장하는 API 가 생기면 연결한다 */
+import { SettingsView } from './SettingsView'
 
 export function SettingsPage() {
-  return <Empty reason="이 화면은 준비하고 있습니다." />
+  return <SettingsView />
 }

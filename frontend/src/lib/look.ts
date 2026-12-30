@@ -5,14 +5,14 @@ import { useSyncExternalStore } from 'react'
 export type Graphic = 'weak' | 'middle' | 'strong'
 export type Look = { theme: 'light' | 'dark'; motion: boolean; graphic: Graphic }
 
-/** 도시 그래픽은 기기의 성능을 따라 고르므로 계정이 아니라 브라우저에 기억한다 */
+/** 도시 그래픽은 기기의 성능을 따라 고르므로 계정이 아니라 브라우저에 기억한다. 고른 적이 없으면 강함이다 */
 const GRAPHIC = 'city-graphic'
 function savedGraphic(): Graphic {
   try {
     const saved = localStorage.getItem(GRAPHIC)
-    return saved === 'middle' || saved === 'strong' ? saved : 'weak'
+    return saved === 'weak' || saved === 'middle' ? saved : 'strong'
   } catch {
-    return 'weak'
+    return 'strong'
   }
 }
 
