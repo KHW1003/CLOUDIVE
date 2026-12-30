@@ -654,6 +654,11 @@ export function createProps() {
     destroy() { toys?.destroy() },
     /** 연못이 차지한 칸. 경비원의 길에서 뺀다 */
     water: (): ReadonlySet<string> => water,
+    /** 놓인 오리와 나무의 수 */
+    count: () => ({
+      ducks: flock.length,
+      trees: props.filter(({ kind }) => kind === 'round' || kind === 'pine' || kind === 'tall').length,
+    }),
     /** 건물이 없는 칸에는 잔디판을, 건물 밑에는 풀을, 도시 바깥에는 나무를 조금 놓는다 */
     plan(land: Land, fit: Fit) {
       // 같은 배치에서 창 크기만 달라지면 땅 위의 위치와 잔디 그림을 재사용한다
@@ -708,7 +713,7 @@ export function createProps() {
         const spots = outside.map(ground), middle = { i: spots.reduce((all, at) => all + at.i, 0) / spots.length, j: spots.reduce((all, at) => all + at.j, 0) / spots.length }
         const [di, dj] = [Math.max(...spots.map((at) => Math.abs(at.i - middle.i))), Math.max(...spots.map((at) => Math.abs(at.j - middle.j)))]
         // 빈터마다 크기와 생김새가 다르다. 받침보다 먼저 그려서 넉넉히 번져도 건물을 덮지 않는다
-        const last = outside.length - 1, pool = [outside[0]!, outside[last]!].find((at) => outside.length === 2 && park < 2 && flood(at))
+        const last = outside.length - 1, pool = [outside[0]!, outside[last]!].find((at) => outside.length === 2 && ponds.length < 2 && flood(at))
         if (pool) {
           const at = ground(pool), dry = spots.find((spot) => spot.i !== at.i || spot.j !== at.j)!
           lawn(middle.i, middle.j, di + 0.68, dj + 0.6, park ? 5.2 : 2.1, 2.5, 0.07, park ? 'meadow' : 'mow', park ? 2 : 0)
@@ -778,6 +783,24 @@ export function createProps() {
         lawn(far0.i, far0.j, 0.7, 0.46, 4, 2.1, 0.1, 'mow', 2)
         ponds.push({ at: { i: far0.i + 0.08, j: far0.j }, a: 0.42, b: 0.27, seed: 1.9, square: 2, wave: 0.14, ducks: [{ kind: 'duck', size: 1.05, pace: 0.27, from: 2, far: 0.45 }] })
         add('tall', far0.i - 0.5, far0.j - 0.05, 1.05); add('reeds', far0.i + 0.5, far0.j - 0.12, 0.95, 2); add('rock', far0.i + 0.3, far0.j + 0.34, 0.62)
+      }
+      // 빈터에 연못이 없거나 도시가 길어 건물에 가리면 도시 앞에 연못을 판다
+      const pool = (i: number, j: number, park: boolean) => {
+        for (let n = 0; n < 8 && taken(i, j); n++) j += 0.12
+        if (Math.hypot(i - middle.i, j - middle.j) > reach) return
+        lawn(i, j, 1.02, 0.6, park ? 5.2 : 2.1, 2.3, 0.08, park ? 'meadow' : 'mow', park ? 2 : 0)
+        ponds.push({ at: { i, j }, a: 0.62, b: 0.36, seed: park ? 3.4 : 0.6, square: 2.2, wave: 0.12, ducks: park
+          ? [{ kind: 'duck', size: 1.15, pace: 0.3, from: 0, far: 0.52 }, { kind: 'chick', size: 0.66, pace: 0.3, from: -0.95, far: 0.52 }, { kind: 'chick', size: 0.62, pace: 0.3, from: -1.6, far: 0.5 }]
+          : [{ kind: 'drake', size: 1.12, pace: -0.24, from: 1, far: 0.55 }, { kind: 'duck', size: 1.08, pace: -0.24, from: 3.6, far: 0.42 }] })
+        add('reeds', i - 0.66, j - 0.1, 1); add('rock', i + 0.62, j + 0.26, 0.72); add('flowers', i - 0.5, j + 0.4, 0.95)
+      }
+      if (length > 6 || ponds.length < 2) pool(i0 + length * 0.36, j1 + 1.5, false)
+      if (length > 6) pool(i0 + length * 0.7, j1 + 1.5, true)
+      // 도시가 길면 둘레가 비어 보이지 않게 나무를 더 심는다
+      for (let n = 0; n < Math.min(6, Math.floor(length / 3)); n++) {
+        const i = i0 + length * ((n + 0.5) / Math.min(6, Math.floor(length / 3))), [kind, other] = ([['round', 'tuft'], ['pine', 'flowers'], ['tall', 'bush']] as const)[n % 3]!
+        if (length > 6) for (const j of [j1 + 1.42, j0 - 1.42]) if (!taken(i, j) && !props.some(({ at }) => Math.hypot(at.i - i, at.j - j) < 0.55))
+          grove(i, j, 0.36, 0.3, (['meadow', 'clover', 'mow'] as const)[n % 3]!, n % 4, [[kind, 0, 0, 1.08 + chance(n) * 0.2], [other, 0.28, 0.1, 0.9]])
       }
       for (let n = 0; n < 9; n++) {
         const way = (n / 9) * TAU + chance(n) * 0.4, [i, j] = [middle.i + Math.cos(way) * (length / 2 + 1.3), middle.j + Math.sin(way) * (depth / 2 + 1.25)]

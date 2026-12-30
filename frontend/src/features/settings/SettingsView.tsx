@@ -36,26 +36,29 @@ type Common = {
   onSave: (settings: Settings) => void
 }
 
-type Props = { theme: Theme; onTheme: (theme: Theme) => void; common?: Common }
+/** 화면 모드는 저장할 곳이 있을 때만 준다 */
+type Props = { theme?: Theme; onTheme?: (theme: Theme) => void; common?: Common }
 
 function PersonalSettings({ theme, onTheme }: Omit<Props, 'common'>) {
   const graphic = useGraphic()
   return (
     <section>
       <h2>개인 설정</h2>
-      <div className="setting">
-        <span>화면 모드</span>
-        <Seg
-          label="화면 모드"
-          value={theme}
-          onChange={onTheme}
-          options={[
-            { value: 'light', label: '밝게' },
-            { value: 'dark', label: '어둡게' },
-            { value: 'system', label: '기기 설정 따르기' },
-          ]}
-        />
-      </div>
+      {theme && onTheme && (
+        <div className="setting">
+          <span>화면 모드</span>
+          <Seg
+            label="화면 모드"
+            value={theme}
+            onChange={onTheme}
+            options={[
+              { value: 'light', label: '밝게' },
+              { value: 'dark', label: '어둡게' },
+              { value: 'system', label: '기기 설정 따르기' },
+            ]}
+          />
+        </div>
+      )}
       <div className="setting">
         <span>
           도시 그래픽

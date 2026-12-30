@@ -145,7 +145,10 @@ export function createCity(box: HTMLElement, options: Options) {
     const gradeOf = (id: string) => places.find((place) => place.id === id)?.grade ?? null
     const found = plots.filter((plot) => gradeOf(plot.id))
     found.sort((a, b) => +(gradeOf(a.id) === 'caution') - +(gradeOf(b.id) === 'caution'))
-    const rest = plots.filter((plot) => !gradeOf(plot.id))
+    // 앞에 있는 건물부터 돌아야 경비원이 잘 보인다
+    const rest = plots
+      .filter((plot) => !gradeOf(plot.id))
+      .sort((a, b) => view.at(b.cell).y - view.at(a.cell).y)
     return found.length > 0
       ? rest.flatMap((plot, n) => (n % 2 === 0 ? [found[(n / 2) % found.length]!, plot] : [plot]))
       : rest
