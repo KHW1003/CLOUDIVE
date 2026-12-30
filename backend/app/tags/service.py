@@ -1,4 +1,4 @@
-"""태그 현황 (담당 목산). F-10-01"""
+"""태그 현황과 담당 팀 지정 (담당 목산). F-10-01, F-10-04"""
 
 from collections import defaultdict
 from datetime import date, timedelta
@@ -6,9 +6,13 @@ from decimal import Decimal
 
 from sqlalchemy.orm import Session
 
+from app.auth.models import Team, User
 from app.clock.service import get_base_date
+from app.common.errors import ApiError, FieldProblem
+from app.common.schemas import NamedRef
+from app.requests.service import change_status
 from app.tags import repository
-from app.tags.schemas import ComplianceOut, UntaggedProject
+from app.tags.schemas import ComplianceOut, TeamIn, TeamSetOut, UntaggedProject
 
 DAYS = 28
 
@@ -56,3 +60,14 @@ def read_tagged_rate(db: Session, start: date, end: date) -> Decimal | None:
 def _cost_rate(tagged: Decimal, total: Decimal) -> Decimal | None:
     """환불이 한쪽에 몰려도 0~100%를 벗어나지 않게 한다."""
     return min(max(tagged / total, Decimal(0)), Decimal(1)) if total > 0 else None
+
+
+def set_team(db: Session, case_id: int, user: User, body: TeamIn) -> TeamSetOut:
+    """담당 팀을 정하고 건을 작성자에게 돌려준다 (RQ-TAG-05). commit 은 하지 않는다."""
+    team = db.get(Team, body.team_id) if body.team_id is not None else None
+    if team is None:
+        text = "팀을 골라 주십시오."
+        raise ApiError("invalid_input", text, [FieldProblem(field="team_id", message=text)])
+    case = change_status(db, case_id=case_id, action="set_team", actor=user, version=body.version)
+    case.team_id, case.team_source = team.id, "admin"
+    return TeamSetOut(team=NamedRef.model_validate(team), status=case.status)
