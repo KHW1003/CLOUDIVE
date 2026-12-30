@@ -22,6 +22,9 @@ export const MENU: MenuItem[] = [
 
 export const menuFor = (role: Role) => MENU.filter((item) => item.roles.includes(role))
 
+/** 앞의 메뉴와 묶음이 다르면 사이에 가는 줄을 긋는다 */
+export const startsGroup = (menu: MenuItem[], i: number) => i > 0 && menu[i - 1]!.group !== menu[i]!.group
+
 /** 상세 화면은 목록의 메뉴를 따른다. 예: /cases/12 → 건 목록 */
 export const menuAt = (pathname: string) =>
   MENU.find(({ path }) => pathname === path || (path !== '/' && pathname.startsWith(`${path}/`)))

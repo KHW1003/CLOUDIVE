@@ -8,9 +8,9 @@
   .page-head h1 { font-size: clamp(27px, 2.5vw, 34px); font-weight: 720; }
 }
 .lead { margin-top: 10px; max-width: 40em; color: var(--secondary); font-size: 17px; }
-.city-text .check-headline { line-height: 1.3; word-break: keep-all; }
+.city-task .check-headline { line-height: 1.3; word-break: keep-all; }
 @media (max-width: 700px) {
-  .city-text .check-headline { margin-top: 14px; font-size: 22px; }
+  .city-task .check-headline { margin-top: 14px; font-size: 22px; }
 }
 .big small { font-size: .32em; letter-spacing: 0; vertical-align: .42em; margin-right: .16em; }
 .big .warning { color: var(--warning); }
@@ -1066,7 +1066,7 @@ main .inbox-reply.delivered .answer > h2 {
 }
 @media print {
   @page { size: A4; margin: 13mm; }
-  .top, .decide, #toast, .tabbar, .numbers, .report-month { display: none !important; }
+  .top, .menu, .decide, #toast, .tabbar, .numbers, .report-month { display: none !important; }
   * { print-color-adjust: exact; }
   html, body, .product { min-height: 0; background: var(--surface); color: var(--ink); }
   body { font-size: 12px; }

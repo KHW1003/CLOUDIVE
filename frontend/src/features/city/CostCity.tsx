@@ -138,12 +138,14 @@ export function CostCity({ places, most, picked, onPick, pointed, tools, childre
             처음 방향
           </button>
         )}
+        <span className="turns">
         <button type="button" className="small-button" aria-label="왼쪽으로 돌리기" onClick={() => city.current?.rotate(-1)}>
           <Icon name="reset" />
         </button>
         <button type="button" className="small-button" aria-label="오른쪽으로 돌리기" onClick={() => city.current?.rotate(1)}>
           <Icon name="reset" />
         </button>
+        </span>
       </div>
       {children}
     </div>
