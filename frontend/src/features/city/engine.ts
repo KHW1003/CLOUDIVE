@@ -6,9 +6,7 @@ import { look } from '@/lib/look'
 import {
   drawBeam,
   drawBlock,
-  drawBuilding,
   drawGround,
-  fade,
   fitCity,
   floorOf,
   isInside,
@@ -18,6 +16,7 @@ import {
   SWING,
   swing,
   TILT,
+  VEIL,
   topOf,
   trace,
   type Area,
@@ -28,6 +27,7 @@ import {
   type Standing,
   type View,
 } from './draw'
+import { createGraphic } from './graphic'
 import type { GuardModel } from './guard'
 import { GUARD } from './size'
 import { createPatrol, type Patrol } from './patrol'
@@ -71,6 +71,8 @@ const TAU = Math.PI * 2
 const FASTEST = 4
 const SLOWING = 3.2
 const MARK = 2.2
+/** 도시가 돌기 시작하거나 멈출 때 건물이 옅어지고 돌아오는 데 걸리는 시간(초) */
+const AIRY = 0.22
 
 export function createCity(box: HTMLElement, options: Options) {
   const [still, live] = box.querySelectorAll('canvas') as unknown as [
@@ -93,6 +95,7 @@ export function createCity(box: HTMLElement, options: Options) {
   let blocks: Block[] = []
   let patrol: Patrol | null = null
   let model: GuardModel | null = null
+  const graphic = createGraphic(() => paint())
   let palette: Palette
   let size = { width: 0, height: 0, dpr: 1 }
   let fit: Fit
@@ -107,6 +110,8 @@ export function createCity(box: HTMLElement, options: Options) {
   let speed = 0
   let aim: number | null = null
   let wasTurned = false
+  /** 도는 중인 정도. 0 이면 멈춘 도시, 1 이면 건물이 옅고 외곽선만 또렷하다 */
+  let air = 0
   let picked: string | null = null
   let hovered: string | null = null
   /** 아래 표에서 가리킨 팀. undefined 면 없음 */
@@ -120,6 +125,9 @@ export function createCity(box: HTMLElement, options: Options) {
 
   const moving = () =>
     look.read().motion && !matchMedia('(prefers-reduced-motion: reduce)').matches
+  /** 거의 다 돌았으면 멈추기 전에 건물이 돌아오기 시작한다 */
+  const airGoal = () =>
+    moving() && (drag?.moved || Math.abs(speed) > 0.25 || (aim !== null && Math.abs(aim - turn) > 0.05)) ? 1 : 0
   const element = (kind: string, id: string) =>
     box.querySelector<HTMLElement>(`[data-${kind}="${CSS.escape(id)}"]`)
 
@@ -247,10 +255,11 @@ export function createCity(box: HTMLElement, options: Options) {
     // 이름표는 움직이는 동안에도 제자리에 있게, 다 자란 높이로 자리를 정한다
     const settled = standUp(blocks, values, most, view)
     standing = swinging ? standUp(blocks, swung(swinging), most, view) : settled
+    graphic.prepare(standing, most, view, size.dpr, grow !== null || swinging !== null, air)
     for (const building of standing) {
-      drawBuilding(stillPen, palette, building, most, view, building.id === active)
       // 한 팀을 볼 때는 다른 팀을 흐리게 한다
-      if (team !== undefined && teamOf(building.id) !== team) fade(stillPen, palette, building)
+      const dim = team !== undefined && teamOf(building.id) !== team
+      graphic.draw(stillPen, palette, building, most, view, building.id === active, dim)
     }
     for (const block of blocks) {
       element('team', String(block.team))?.classList.toggle('on', block.team === team)
@@ -589,8 +598,8 @@ export function createCity(box: HTMLElement, options: Options) {
     if (!patrol || !model) return
     const { guard } = patrol
     const at = view.at(guard.at)
-    // 건물 뒤를 지날 때는 모자만 지붕 위로 나오지 않게 통째로 사라진다
-    const visible = 1 - Math.max(0, Math.min(1, (hiddenAt(at, standing) - 0.1) / 0.2))
+    // 건물 뒤를 지날 때는 모자만 지붕 위로 나오지 않게 통째로 사라진다. 건물이 옅으면 뒤에 있어도 비친다
+    const visible = 1 - Math.max(0, Math.min(1, (hiddenAt(at, standing) - 0.1) / 0.2)) * (1 - air)
     livePen.globalAlpha = visible
     const tall = guardTall()
     const unit = tall / GUARD.tall
@@ -621,8 +630,10 @@ export function createCity(box: HTMLElement, options: Options) {
     livePen.fillStyle = '#000'
     for (const building of standing) {
       if (building.center.y <= at.y + 2 || Math.abs(building.center.x - at.x) > 160 * fit.scale) continue
+      livePen.globalAlpha = 1 - (1 - VEIL) * air
       trace(livePen, building.outline, true)
       livePen.fill()
+      livePen.globalAlpha = 1
       // 앞 건물의 투명한 상자는 선만 앞으로 나온다
       const { roof, box: top } = building
       livePen.lineWidth = 1.4
@@ -686,7 +697,13 @@ export function createCity(box: HTMLElement, options: Options) {
     if (swinging && performance.now() - swinging.start > SWING) swinging = null
     const turning = aim !== null || speed !== 0
     if (turning) spin(seconds)
-    if (growing || swung || turning) paint()
+    const goal = airGoal()
+    const airy = air !== goal
+    if (airy) {
+      const by = seconds / AIRY
+      air = moving() ? (goal ? Math.min(1, air + by) : Math.max(0, air - by)) : goal
+    }
+    if (growing || swung || turning || airy) paint()
     if (moving() && patrol) {
       const done = patrol.tick(seconds)
       const calm = done && !places.find((place) => place.id === done.id)?.grade
@@ -734,7 +751,7 @@ export function createCity(box: HTMLElement, options: Options) {
   /** 움직일 것이 있을 때만 다음 장을 그린다 */
   function wake() {
     if (frame || closed || !shown || document.hidden || !size.width) return
-    if (!grow && !swinging && aim === null && speed === 0 && !(moving() && model)) {
+    if (!grow && !swinging && aim === null && speed === 0 && air === airGoal() && !(moving() && model)) {
       before = 0
       return
     }
@@ -897,6 +914,7 @@ export function createCity(box: HTMLElement, options: Options) {
       seen?.disconnect()
       document.removeEventListener('visibilitychange', onHidden)
       model?.destroy()
+      graphic.destroy()
     },
   }
 }

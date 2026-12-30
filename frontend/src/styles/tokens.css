@@ -29,6 +29,10 @@
   --caution-side: #d8ad64;
   --caution-stripe: #946115;
   --caution-roof: #c99034;
+  --warning-plain: #e2512f;
+  --warning-deep: #8f3019;
+  --caution-plain: #d99a26;
+  --caution-deep: #85601a;
 
   /* 비용 도시와 그래프의 선 */
   --grid: #777b72;
