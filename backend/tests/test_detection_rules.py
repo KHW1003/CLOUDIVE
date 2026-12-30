@@ -138,6 +138,6 @@ def test_team_shares() -> None:
 
     # 줄어든 팀은 몫이 없다
     assert split(pay=(100, 200), chat=(300, 400), none=(10, 400)) == [(2, 200), (1, 50)]
-    # 태그 없는 몫이 가장 크면 맨 앞이 None 이라 "담당 팀 모름"이 된다
+    # 태그 없는 몫이 가장 크면 맨 앞이 None 이라 "확인 부서 미정"이 된다
     assert split(pay=(100, 200), none=(300, 400))[0] == (None, 200)
     assert split(pay=(100, 0), none=(100, 0))[0] == (1, 100)

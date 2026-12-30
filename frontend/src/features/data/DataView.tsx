@@ -19,7 +19,7 @@ export type CheckedFile = { title: string; checks: QualityCheck[] }
 
 type Props = {
   baseDate: string
-  /** 새로 찾은 건과, 그 가운데 담당 팀을 모르는 건. 기준일을 넘긴 적이 없으면 null */
+  /** 새로 찾은 건과, 그 가운데 확인 부서가 미정인 건. 기준일을 넘긴 적이 없으면 null */
   found: number | null
   noTeam: number
   /** 전에 찾은 주의 가운데 그날 경고로 올라간 건 */
@@ -48,7 +48,7 @@ export function DataView(props: Props) {
             <>
               <h1>평소보다 많이 쓴 곳 {found}건을 찾았습니다.</h1>
               <p className="lead">
-                작성자에게 알렸습니다. {noTeam}건은 담당 팀을 모릅니다.
+                작성자에게 알렸습니다. {noTeam}건은 확인 부서가 미정입니다.
                 {raised > 0 && ` 전에 찾은 ${raised}건은 경고로 올라갔습니다.`}
               </p>
             </>
@@ -75,7 +75,7 @@ export function DataView(props: Props) {
               <>
                 {onTags && (
                   <Button primary onClick={onTags}>
-                    담당 팀 정하기
+                    확인 부서 지정하기
                   </Button>
                 )}
                 {onReset && <Button onClick={() => setResetting(true)}>되돌리기</Button>}

@@ -1,4 +1,4 @@
-"""태그 준수율과 담당 팀 지정 (F-10-01, F-10-04). 값은 모두 지어낸 것이다."""
+"""태그 준수율과 확인 부서 지정 (F-10-01, F-10-04). 값은 모두 지어낸 것이다."""
 
 from datetime import date, timedelta
 
@@ -82,7 +82,7 @@ def test_no_costs(add, login) -> None:
 
 @pytest.fixture
 def case(client, db) -> Case:
-    """담당 팀을 몰라 관리자를 기다리는 건."""
+    """확인 부서가 미정이라 관리자를 기다리는 건."""
     key = {"kind": "increase", "project_id": "lake", "service": "Compute"}
     run = DetectionRun(base_date=DAY, kind="daily", status="done", model_name="stat", settings_id=1)
     db.add(run)
@@ -136,7 +136,7 @@ def test_set_team_returns_case_to_writer(add, case, team, login, db) -> None:
     assert login(Role.WRITER).get("/api/tags/compliance").json() == before
     assert db.scalars(select(CaseTeamShare.team_id)).all() == [None]
     notice = db.scalars(select(Notification)).one()
-    assert (notice.kind, notice.message) == ("team_set", "lake의 Compute 담당 팀이 정해졌습니다.")
+    assert (notice.kind, notice.message) == ("team_set", "lake의 Compute 확인 부서가 정해졌습니다.")
     event = db.scalars(select(CaseEvent)).one()
     assert (event.event_type, event.from_status, event.to_status) == (
         "team_set",

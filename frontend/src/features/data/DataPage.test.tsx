@@ -54,11 +54,11 @@ it('뺀 줄을 더해 전체 줄 수를 보여 주고 항목마다 처리를 적
   expect(screen.queryByRole('button')).toBeNull()
 })
 
-it('새로 찾은 건과 담당 팀을 모르는 건을 알려 준다', async () => {
+it('새로 찾은 건과 확인 부서가 미정인 건을 알려 준다', async () => {
   server.body = { ...STATUS, detection: { ...STATUS.detection, found: 3, no_team: 1 } }
   await open()
   screen.getByText('평소보다 많이 쓴 곳 3건을 찾았습니다.')
-  screen.getByRole('button', { name: '담당 팀 정하기' })
+  screen.getByRole('button', { name: '확인 부서 지정하기' })
 })
 
 it('새로 찾은 건이 없어도 경고로 올라간 건을 알려 준다', async () => {

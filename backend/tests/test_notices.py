@@ -101,8 +101,8 @@ def sent(db: Session) -> dict[str, str]:
             "reminder",
             {"김작성": "아직 확인하지 않은 경고가 있습니다. pay-api의 Compute를 확인해 주십시오."},
         ),
-        ("team_needed", {"최관리": "담당 팀을 정해야 하는 비용이 있습니다."}),
-        ("team_set", {"김작성": "pay-api의 Compute 담당 팀이 정해졌습니다."}),
+        ("team_needed", {"최관리": "확인 부서를 지정해야 하는 비용이 있습니다."}),
+        ("team_set", {"김작성": "pay-api의 Compute 확인 부서가 정해졌습니다."}),
         ("approval_needed", {"박승인": "김작성 님이 요청서 승인을 요청했습니다."}),
         ("rejected", {"김작성": "요청서가 반려되었습니다. 이유를 확인해 주십시오."}),
         (

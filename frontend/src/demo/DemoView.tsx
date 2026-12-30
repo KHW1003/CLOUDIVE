@@ -126,7 +126,7 @@ function City({ story, act, headline }: Props & { headline: ReactNode }) {
                 </Button>
               ) : usage.grade && !usage.team && role === 'admin' ? (
                 <Button primary onClick={() => act(askTeam)}>
-                  담당 팀 정하기
+                  확인 부서 지정하기
                 </Button>
               ) : null
             }
@@ -141,7 +141,7 @@ function City({ story, act, headline }: Props & { headline: ReactNode }) {
 
 const WHY = [
   '서버가 24대에서 41대로 늘었습니다.',
-  '담당 팀을 먼저 정해야 합니다.',
+  '확인 부서를 먼저 지정해야 합니다.',
   '사진 전송량이 늘었습니다.',
 ]
 const CAUSES = ['new_resource', null, 'usage_up'] as const
@@ -162,7 +162,7 @@ function Home({ story, act }: Props) {
         return {
           ...finding,
           team: finding.team ?? assigned,
-          why: i === 1 && assigned ? '담당 팀을 정했습니다. 원인을 조사할 차례입니다.' : WHY[i]!,
+          why: i === 1 && assigned ? '확인 부서를 지정했습니다. 원인을 조사할 차례입니다.' : WHY[i]!,
           cause: CAUSES[i]!,
           status: states[i]!,
           days: daily(
@@ -424,7 +424,7 @@ function Tags({ story, act }: Props) {
               onAssign: (team) =>
                 act(
                   (now) => ({ ...now, assigned: team }),
-                  '담당 팀을 정하고 작성자에게 알렸습니다.',
+                  '확인 부서를 지정하고 작성자에게 알렸습니다.',
                 ),
               onBack: () => act((now) => open(now, 'data')),
             }

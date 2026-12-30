@@ -27,7 +27,7 @@ def set_team(
     user: Annotated[User, Depends(require_role(Role.ADMIN))],
     db: DbSession,
 ) -> TeamSetOut:
-    """담당 팀을 모르는 건의 팀을 정한다. 이 건에만 쓰고 원래 태그는 바꾸지 않는다."""
+    """미정인 건의 확인 부서를 지정한다. 이 건에만 쓰고 원래 태그는 바꾸지 않는다."""
     result = service.set_team(db, case_id, user, body)
     db.commit()
     return result

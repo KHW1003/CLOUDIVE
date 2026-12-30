@@ -19,7 +19,7 @@ export type CaseKind = keyof typeof CASE_KIND
 export const CASE_STATUS = {
   new: '확인 전',
   checked: '확인함',
-  team_wait: '팀 지정 대기',
+  team_wait: '부서 지정 대기',
   drafting: '작성 중',
   approval_wait: '승인 대기',
   author_check: '작성자 확인 대기',
@@ -58,5 +58,5 @@ export const TAG = { team: '팀', env: '환경' } as const
 
 export const RUN_STATUS = { running: '실행 중', done: '끝남', failed: '실패' } as const
 
-export const NO_TEAM = '담당 팀 모름'
+export const NO_TEAM = '확인 부서 미정'
 export const NO_TAG = '태그 없음'

@@ -1,4 +1,4 @@
-"""태그 현황과 담당 팀 지정 (담당 목산). F-10-01, F-10-04"""
+"""태그 현황과 확인 부서 지정 (담당 목산). F-10-01, F-10-04"""
 
 from collections import defaultdict
 from datetime import date, timedelta
@@ -63,7 +63,7 @@ def _cost_rate(tagged: Decimal, total: Decimal) -> Decimal | None:
 
 
 def set_team(db: Session, case_id: int, user: User, body: TeamIn) -> TeamSetOut:
-    """담당 팀을 정하고 건을 작성자에게 돌려준다 (RQ-TAG-05). commit 은 하지 않는다."""
+    """확인 부서를 지정하고 건을 작성자에게 돌려준다 (RQ-TAG-05). commit 은 하지 않는다."""
     team = db.get(Team, body.team_id) if body.team_id is not None else None
     if team is None:
         text = "팀을 골라 주십시오."

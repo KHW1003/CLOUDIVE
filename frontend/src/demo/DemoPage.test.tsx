@@ -71,7 +71,7 @@ it('확인할 비용마다 유형에 맞는 해결 방법을 펼쳐 본다', () 
   expect(fixes.map((fix) => fix.open)).toEqual([false, false, false])
   expect(fixes.map((fix) => fix.querySelector('b')?.textContent)).toEqual([
     '새 리소스 추가',
-    '담당 팀 모름',
+    '확인 부서 미정',
     '사용량 증가',
   ])
 })

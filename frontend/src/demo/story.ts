@@ -70,7 +70,7 @@ export const SCENES: Scene[] = [
   { name: '승인', role: 'approver', view: 'approvals', at: 'approval_wait' },
   { name: '처리와 회신', role: 'receiver', view: 'inbox', at: 'delivered' },
   { name: '확인하고 종료', role: 'writer', view: 'request', at: 'done_reply' },
-  { name: '팀 지정', role: 'admin', view: 'tags', at: 'tag' },
+  { name: '부서 지정', role: 'admin', view: 'tags', at: 'tag' },
   { name: '비용 조회', role: 'writer', view: 'costs' },
   { name: '월간 보고서', role: 'writer', view: 'reports' },
   { name: '로그인', role: 'writer', view: 'login' },
@@ -107,7 +107,7 @@ type Progress = {
   dueDays: number
   /** 받은 팀의 회신이나 승인자의 반려 이유 */
   answer: string
-  /** 태그가 없는 비용의 담당 팀과, 담당 팀을 정해 달라고 했는지 */
+  /** 태그가 없는 비용의 확인 부서와, 확인 부서를 지정해 달라고 했는지 */
   assigned: string | null
   asked: boolean
 }

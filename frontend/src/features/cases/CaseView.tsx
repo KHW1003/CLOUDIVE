@@ -30,7 +30,7 @@ export type Investigation = {
   }[]
   /** 다른 원인이 아닌 이유 */
   others: { cause: string; reason: string }[]
-  /** 담당 팀에 물어볼 것 */
+  /** 확인 부서에 물어볼 것 */
   questions: string[]
 }
 
@@ -273,7 +273,7 @@ export function CaseView({ finding, days, since, investigation, status, foundOn,
           <Button onClick={on.onHome}>홈으로 가기</Button>
         </Decide>
       ) : status === 'new' || status === 'checked' ? (
-        <Decide text={`담당 팀은 ${team}입니다. 요청서를 쓰거나, 이유를 골라 닫으십시오.`}>
+        <Decide text={`확인 부서는 ${team}입니다. 요청서를 쓰거나, 이유를 골라 닫으십시오.`}>
           <details className="pop">
             <summary>이상 아님으로 닫기</summary>
             <div>
