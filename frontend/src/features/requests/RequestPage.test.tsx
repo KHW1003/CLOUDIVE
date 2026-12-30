@@ -32,9 +32,11 @@ const server = vi.hoisted(() => {
     if (pathname.endsWith('/events'))
       return json({
         items: [
+          { id: 2, event_type: 'status', from_status: 'checked', to_status: 'team_wait', actor: { id: 1, name: '김작성' }, base_date: '2026-11-20', created_at: '2026-11-20T00:00:00Z', reason: null },
+          { id: 3, event_type: 'team_set', from_status: 'team_wait', to_status: 'checked', actor: { id: 4, name: '최관리' }, base_date: '2026-11-20', created_at: '2026-11-20T00:00:00Z', reason: null },
           { id: 1, event_type: 'status', from_status: 'checked', to_status: 'drafting', actor: { id: 1, name: '김작성' }, base_date: '2026-11-20', created_at: '2026-11-20T00:00:00Z', reason: null },
         ],
-        total: 1,
+        total: 3,
       })
     return json(state.request)
   })
@@ -206,4 +208,16 @@ it('다른 부서의 비용이라는 회신이면 확인 부서를 다시 지정
   press('확인 부서 다시 지정하기')
   await waitFor(() => expect(buttons()).not.toContain('확인 부서 다시 지정하기'))
   expect(server.sent).toEqual([{ path: '/api/requests/31/reassign', body: { version: 5, reason: null } }])
+})
+
+it('관리자가 지정한 확인 부서와 태그 없는 몫을 바르게 적는다', async () => {
+  await open({
+    status: 'approval_wait', allowed_actions: ['withdraw'], versions: [version('늘었습니다.', '확인해 주십시오.')],
+    other_shares: [{ team: null, increase_amount: 300 }],
+  })
+  await screen.findByText('확인 부서 지정함')
+  screen.getByText('확인 부서 지정 요청함')
+  expect(screen.queryByText('원인 확인함')).toBeNull()
+  screen.getByText(/태그 없음/)
+  expect(screen.queryByText(/확인 부서 미정/)).toBeNull()
 })

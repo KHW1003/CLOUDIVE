@@ -78,6 +78,7 @@ def test_row(add, login, db) -> None:
         "items": [
             {
                 "id": case_id,
+                "version": 1,
                 "kind": "increase",
                 "grade": "warning",
                 "status": "new",
