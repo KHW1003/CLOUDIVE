@@ -188,6 +188,7 @@ def test_pages_do_not_repeat(add, names, login, db) -> None:
 
 def test_last_investigation_counts(add, login, db, monkeypatch) -> None:
     monkeypatch.setattr(get_config(), "llm_enabled", True)
+    monkeypatch.setattr(get_config(), "llm_model", "fake")
     case_id = add("done")
     for status in ("failed", "done"):
         db.add(Investigation(case_id=case_id, status=status, base_date=DAY))

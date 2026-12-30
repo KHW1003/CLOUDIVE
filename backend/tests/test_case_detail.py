@@ -155,7 +155,16 @@ def test_shape(add, login, db, team) -> None:
             {"team": ref, "increase_amount": 400},
             {"team": None, "increase_amount": 82},
         ],
-        "investigation": {"status": "disabled"},
+        "investigation": {
+            "status": "disabled",
+            "cause_code": None,
+            "summary": None,
+            "evidence": [],
+            "other_causes": [],
+            "check_points": [],
+            "base_date": None,
+            "finished_at": None,
+        },
         "current_request_id": None,
         "allowed_actions": ["write_request", "dismiss"],
     }
@@ -378,6 +387,7 @@ def test_current_request(add, login, db, team) -> None:
 
 def test_investigation_status(add, login, db, monkeypatch) -> None:
     monkeypatch.setattr(get_config(), "llm_enabled", True)
+    monkeypatch.setattr(get_config(), "llm_model", "fake")
     case_id = add()
     writer = login(Role.WRITER)
 

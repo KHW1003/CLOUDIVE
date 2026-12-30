@@ -7,6 +7,7 @@ from statistics import median_low
 
 from sqlalchemy.orm import Session
 
+from app.ai.service import can_investigate, is_available, read_investigation
 from app.auth.models import User
 from app.cases import repository
 from app.cases.models import Case
@@ -19,13 +20,10 @@ from app.cases.schemas import (
     CaseOut,
     CaseShare,
     CasesOut,
-    InvestigationOut,
-    InvestigationStatus,
     OpenCount,
     ResourceCount,
 )
 from app.common.codes import CaseKind, CaseStatus, Grade, Role
-from app.common.config import get_config
 from app.common.errors import ApiError
 from app.common.schemas import NamedRef, PageParams
 from app.detection.models import DetectionResult, DetectionRun
@@ -38,12 +36,13 @@ from app.settings.models import SettingsVersion
 
 # 같은 요일의 평소보다 이만큼 넘게 쓰면 늘어난 날로 본다
 JUMP = Decimal("1.3")
-# 요청서의 버튼은 요청서 화면에 있다. 원인 조사(investigate)는 그 API 를 만들 때 더한다
+# 요청서의 버튼은 요청서 화면에 있다
 CASE_ACTIONS = ("open", "write_request", "dismiss", "set_team")
 
 
 def read_cases(db: Session, where: CaseFilter, paging: PageParams) -> CasesOut:
     rows, total = repository.find_cases(db, where, paging.offset, paging.size)
+    not_yet = "none" if is_available(db) else "disabled"
     return CasesOut(
         items=[
             CaseItem(
@@ -59,7 +58,7 @@ def read_cases(db: Session, where: CaseFilter, paging: PageParams) -> CasesOut:
                 increase_amount=case.increase_amount,
                 increase_rate=increase_rate,
                 is_declining=case.is_declining,
-                investigation_status=investigation or _not_yet(),
+                investigation_status=investigation or not_yet,
                 found_date=case.found_date,
             )
             for case, recent_cost, increase_rate, investigation in rows
@@ -77,7 +76,6 @@ def read_case(db: Session, case_id: int, user: User) -> CaseOut:
         raise ApiError("not_found")
     result = db.get_one(DetectionResult, case.result_id)
     run = db.get_one(DetectionRun, case.run_id)
-    investigation = repository.find_last_investigation(db, case_id)
     request = find_current_request(db, case_id)
     trend, since, resources = _read_trend(db, case, run.base_date)
     return CaseOut(
@@ -118,11 +116,12 @@ def read_case(db: Session, case_id: int, user: User) -> CaseOut:
             )
             for share, name in find_shares(db, case_id)
         ],
-        investigation=InvestigationOut(
-            status=investigation.status if investigation else _not_yet()
-        ),
+        investigation=read_investigation(db, case_id),
         current_request_id=request.id if request else None,
-        allowed_actions=_actions_for(case, user),
+        allowed_actions=[
+            *(["investigate"] if can_investigate(db, case, user) else []),
+            *_actions_for(case, user),
+        ],
     )
 
 
@@ -156,11 +155,6 @@ def _actions_for(case: Case, user: User) -> list[str]:
     if user.role == Role.WRITER and _is_unopened_warning(case):
         allowed.add("open")
     return [action for action in CASE_ACTIONS if action in allowed]
-
-
-def _not_yet() -> InvestigationStatus:
-    """조사한 적이 없는 건의 조사 상태. DB 에 저장하지 않는다 (API 설계서 4.4)."""
-    return "none" if get_config().llm_enabled else "disabled"
 
 
 def _criteria_of(case: Case, settings: SettingsVersion) -> CaseCriteria | None:
