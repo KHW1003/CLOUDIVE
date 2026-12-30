@@ -37,6 +37,8 @@ class DetectionOut(ApiModel):
     # 그날 새로 찾은 건. 미리 계산한 날이나 실패한 탐지면 null
     found: int | None
     no_team: int | None
+    # 전에 찾은 주의 가운데 그날 경고로 올라간 건
+    raised: int | None
 
 
 class StatusOut(ApiModel):

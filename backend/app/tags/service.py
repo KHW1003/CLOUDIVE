@@ -33,7 +33,10 @@ def read_compliance(db: Session) -> ComplianceOut:
             name for name, is_missing in (("team", no_team), ("env", no_env)) if is_missing
         }
     return ComplianceOut(
-        by_cost=tagged_cost / total_cost if total_cost > 0 else None,
+        # 환불이 한쪽에 몰리면 0~100%를 벗어난다
+        by_cost=min(max(tagged_cost / total_cost, Decimal(0)), Decimal(1))
+        if total_cost > 0
+        else None,
         by_line=tagged_lines / total_lines if total_lines > 0 else None,
         projects=[
             UntaggedProject(
