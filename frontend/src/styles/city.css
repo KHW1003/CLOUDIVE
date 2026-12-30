@@ -137,10 +137,10 @@ main > .city-stage { max-width: none; width: calc(100% + var(--side) * 2); }
 .small-button:hover { background: var(--hover); }
 .small-button .icon { width: 15px; height: 15px; }
 .city-tools .small-button { min-height: 40px; color: var(--ink); font-weight: 640; }
-.turns { display: flex; }
-.turns .small-button { width: 40px; padding: 0; justify-content: center; }
-.turns .small-button:first-child { border-radius: var(--round) 0 0 var(--round); }
-.turns .small-button:last-child { margin-left: -1px; border-radius: 0 var(--round) var(--round) 0; }
+.city-turns { display: flex; }
+.city-turns .small-button { width: 40px; padding: 0; justify-content: center; }
+.city-turns .small-button:first-child { border-radius: var(--round) 0 0 var(--round); }
+.city-turns .small-button:last-child { margin-left: -1px; border-radius: 0 var(--round) var(--round) 0; }
 
 .city-view { position: relative; }
 .city-tools [aria-label="오른쪽으로 돌리기"] .icon { scale: -1 1; }

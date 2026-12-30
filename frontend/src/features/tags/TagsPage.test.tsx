@@ -62,7 +62,7 @@ it('태그가 없는 비용이 큰 프로젝트와 빠진 태그를 보여 준�
       { project_id: 'infra-log', missing: ['env'], recent_cost: 50 },
     ],
   })
-  await screen.findByText('최근 28일 비용 가운데 300에 태그가 없습니다.')
+  await screen.findByText('300에 태그가 없습니다.')
   screen.getByText('팀, 환경 태그 없음')
   expect(screen.getAllByText('60.0%')).not.toHaveLength(0)
   screen.getByText('30.0%')
@@ -70,7 +70,7 @@ it('태그가 없는 비용이 큰 프로젝트와 빠진 태그를 보여 준�
 
 it('모두 태그가 있으면 그렇게 알려 준다', async () => {
   open({ by_cost: 1, by_line: 1, projects: [] })
-  await screen.findByText('최근 28일 비용에 모두 태그가 있습니다.')
+  await screen.findByText('모두 태그가 있습니다.')
 })
 
 it('비용 기록이 없으면 비율을 보여 주지 않는다', async () => {
@@ -81,7 +81,7 @@ it('비용 기록이 없으면 비율을 보여 주지 않는다', async () => {
 it('작성자에게는 기다리는 건을 보여 주지 않는다', async () => {
   server.waiting = [wait(12, 'data-lake')]
   open(TAGS)
-  await screen.findByText('최근 28일 비용 가운데 250에 태그가 없습니다.')
+  await screen.findByText('250에 태그가 없습니다.')
   expect(screen.queryByText('확인 부서를 지정할 건')).toBeNull()
 })
 

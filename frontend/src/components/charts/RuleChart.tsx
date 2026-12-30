@@ -57,13 +57,18 @@ function fitTicks(field: HTMLElement, vertical: boolean) {
 
 export function RuleChart({ spots, rules, axisNames }: {
   spots: RuleSpot[]
-  rules: Rules
+  /** 아직 모르는 등급의 기준은 그리지 않는다 */
+  rules: Partial<Rules>
   axisNames?: { rate: string; share: string }
 }) {
   const [at, setAt] = useState<string>()
   const fieldRef = useRef<HTMLDivElement>(null)
-  const wide = Math.max(round(rules.warning.share), ...spots.map((spot) => round(spot.share)))
-  const high = Math.max(round(rules.warning.rate), ...spots.map((spot) => round(spot.rate)))
+  const known = (['caution', 'warning'] as const).flatMap((grade) =>
+    rules[grade] ? [{ grade, ...rules[grade] }] : [],
+  )
+  const limits = { rate: known.map((rule) => rule.rate), share: known.map((rule) => rule.share) }
+  const wide = Math.max(...limits.share.map(round), ...spots.map((spot) => round(spot.share)))
+  const high = Math.max(...limits.rate.map(round), ...spots.map((spot) => round(spot.rate)))
   const x = (share: number) => (share / wide) * 100
   const y = (up: number) => (up / high) * 100
   const ticks = (most: number, step: number, limits: number[], space: number) => {
@@ -77,8 +82,9 @@ export function RuleChart({ spots, rules, axisNames }: {
       limit: marks.includes(value),
     }))
   }
-  const shares = ticks(wide, wide > 0.6 ? 0.2 : 0.1, [rules.caution.share, rules.warning.share], 0.14)
-  const rates = ticks(high, high > 2 ? 1 : high > 1 ? 0.5 : 0.2, [rules.caution.rate, rules.warning.rate], 0.065)
+  const shares = ticks(wide, wide > 0.6 ? 0.2 : 0.1, limits.share, 0.14)
+  const rates = ticks(high, high > 2 ? 1 : high > 1 ? 0.5 : 0.2, limits.rate, 0.065)
+  const limitKey = JSON.stringify(limits)
   useLayoutEffect(() => {
     const field = fieldRef.current
     if (!field) return
@@ -92,33 +98,33 @@ export function RuleChart({ spots, rules, axisNames }: {
     observer.observe(field)
     field.querySelectorAll('.tick').forEach((tick) => observer.observe(tick))
     return () => observer.disconnect()
-  }, [wide, high, rules.caution.share, rules.warning.share, rules.caution.rate, rules.warning.rate])
+  }, [wide, high, limitKey])
 
   return (
     <div className="rule-chart">
       <div className="rule-heading">
         <p className="axis-name">{axisNames?.rate ?? '평소보다 늘어난 비율'}</p>
-        {(['warning', 'caution'] as const).map((grade) => (
+        {known.toReversed().map(({ grade }) => (
           <span key={grade} className={`rule-key ${grade}`}>
             {GRADE[grade]}
           </span>
         ))}
       </div>
       <div ref={fieldRef} className="field" onPointerLeave={() => setAt(undefined)}>
-        {(['caution', 'warning'] as const).map((grade) => (
+        {known.map(({ grade, ...rule }) => (
           <span
             key={grade}
             className="rule-guide"
             aria-hidden="true"
-            style={{ width: `${x(rules[grade].share)}%`, height: `${y(rules[grade].rate)}%` }}
+            style={{ width: `${x(rule.share)}%`, height: `${y(rule.rate)}%` }}
           />
         ))}
-        {(['caution', 'warning'] as const).map((grade) => (
+        {known.map(({ grade, ...rule }) => (
           <span
             key={grade}
             className={`zone ${grade}`}
             aria-hidden="true"
-            style={{ left: `${x(rules[grade].share)}%`, bottom: `${y(rules[grade].rate)}%` }}
+            style={{ left: `${x(rule.share)}%`, bottom: `${y(rule.rate)}%` }}
           />
         ))}
         {shares.map(({ value, limit }) => (

@@ -107,7 +107,7 @@ it('통화 기호를 어디에도 쓰지 않는다', () => {
 
 it('건 목록을 조건으로 거르고 비운다', () => {
   openScene(13)
-  expect(title()).toBe('이 가운데 2건이 경고입니다.')
+  expect(title()).toBe('5건 가운데 2건이 경고입니다.')
   expect(screen.getAllByRole('row')).toHaveLength(6)
   fireEvent.change(screen.getByLabelText('프로젝트 이름 찾기'), { target: { value: '없는 이름' } })
   screen.getByText('조건에 맞는 건이 없습니다.')

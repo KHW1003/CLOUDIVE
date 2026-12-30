@@ -48,7 +48,7 @@ export function ReportView(props: Props) {
   return (
     <>
       <article className="report-paper">
-        <header className="page-head two">
+        <header className="page-head two" data-theme="dark">
           <div>
             <div className="report-meta">
               <p className="note">{month}월 비용 보고서, <span>{period ?? `${monthDay(madeOn)}에 만듦`}</span></p>
@@ -82,6 +82,7 @@ export function ReportView(props: Props) {
               />
             </Figure>
           )}
+          {days && days.length > 0 && <Facts days={days} rows={rows} />}
           {summary && (
             <div className="report-summary">
               <p className="lead">{summary}</p>
@@ -91,6 +92,7 @@ export function ReportView(props: Props) {
             </div>
           )}
         </header>
+        <Costs title="팀별 비용" name="팀" rows={rows} {...{ now, against, hasBefore }} />
         <div className="split even">
           <Figure title={`${month}월 비용을 어디에 썼나`}>
             <Donut
@@ -110,7 +112,6 @@ export function ReportView(props: Props) {
             </Figure>
           )}
         </div>
-        <Costs title="팀별 비용" name="팀" rows={rows} {...{ now, against, hasBefore }} />
         {services && (
           <Costs title="서비스별 비용" name="서비스" rows={services} {...{ now, against, hasBefore }} />
         )}
@@ -122,6 +123,34 @@ export function ReportView(props: Props) {
         </Button>
       </Decide>
     </>
+  )
+}
+
+/** 표지에 적는 세 숫자. 모두 보고서에 있는 값으로 셈한다 */
+function Facts({ days, rows }: { days: DayCost[]; rows: ReportRow[] }) {
+  const total = days.reduce((sum, day) => sum + day.cost, 0)
+  const peak = days.reduce((most, day) => (day.cost > most.cost ? day : most))
+  const all = rows.reduce((sum, row) => sum + (row.values[0] ?? 0), 0)
+  const untagged = rows.find((row) => row.name === '태그 없음')?.values[0]
+  return (
+    <dl className="report-facts">
+      <div>
+        <dt>하루 평균</dt>
+        <dd>{cost(total / days.length)}</dd>
+      </div>
+      <div>
+        <dt>가장 많이 쓴 날</dt>
+        <dd>
+          {monthDay(peak.date)} {cost(peak.cost)}
+        </dd>
+      </div>
+      {untagged !== undefined && all > 0 && (
+        <div>
+          <dt>태그 없는 비용</dt>
+          <dd>{rate(untagged / all)}</dd>
+        </div>
+      )}
+    </dl>
   )
 }
 

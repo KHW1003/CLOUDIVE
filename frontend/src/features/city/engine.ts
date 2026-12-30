@@ -901,7 +901,7 @@ export function createCity(box: HTMLElement, options: Options) {
       for (const place of places) {
         if (!place.grade) continue
         const heading = element('label', place.id)?.querySelector('b')
-        if (heading) heading.dataset.rate = rateChange(place.recent / place.average - 1)
+        if (heading) heading.dataset.rate = place.average > 0 ? rateChange(place.recent / place.average - 1) : '새 비용'
       }
       grow = { from: first ? new Map(next.map((place) => [place.id, { ...place, recent: place.average }])) : values, start: performance.now() }
       if (first) values = grow.from

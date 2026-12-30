@@ -3,6 +3,8 @@ import { useState, type ReactNode } from 'react'
 import { Button } from '@/components/Button'
 import { ConfirmDialog } from '@/components/Dialog'
 import { Decide, PageHead } from '@/components/PageHead'
+import { SidePage } from '@/components/SidePage'
+import { Room } from '@/features/rooms/Room'
 import type { CaseStatus } from '@/lib/codes'
 import { teamName } from '@/lib/cost'
 import { monthDayWeek } from '@/lib/format'
@@ -58,6 +60,17 @@ type Scene = {
   buttons?: ReactNode
 }
 
+/** 왼쪽 방 그림이 보여 줄 단계 */
+const STEP: Partial<Record<CaseStatus, 'approval' | 'sent' | 'finished'>> = {
+  approval_wait: 'approval',
+  author_check: 'approval',
+  delivered: 'sent',
+  in_progress: 'sent',
+  done_reply: 'finished',
+  unable_reply: 'finished',
+  closed: 'finished',
+}
+
 export function RequestView(props: Props) {
   const { request, status, people, history, answer, allowed } = props
   const [closing, setClosing] = useState(false)
@@ -89,7 +102,12 @@ export function RequestView(props: Props) {
   const waiting = status === 'delivered' || status === 'in_progress'
   return (
     <>
-      <PageHead title={scene.title} sub={scene.sub ?? ''} />
+      <SidePage
+        className="request-page"
+        title={scene.title}
+        picture={<Room kind="request" data={{ workflow: STEP[status] ?? 'draft' }} />}
+        foot={scene.sub && <p>{scene.sub}</p>}
+      >
       {scene.reply && <blockquote className="request-reply">{scene.reply}</blockquote>}
       <div className="split paper-side request-sheet">
         <Letter request={request} status={status} people={people} />
@@ -99,6 +117,7 @@ export function RequestView(props: Props) {
           {allowed && <VersionCompare key={props.versions?.length} versions={props.versions} />}
         </div>
       </div>
+      </SidePage>
       {closing && (
         <ConfirmDialog
           title="이 건을 마칩니까?"

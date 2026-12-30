@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import { Button } from '@/components/Button'
-import { PageHead } from '@/components/PageHead'
+import { SidePage } from '@/components/SidePage'
+import { Room } from '@/features/rooms/Room'
 import { teamName } from '@/lib/cost'
 import { addDays } from '@/lib/date'
 import { monthDayWeek } from '@/lib/format'
@@ -181,7 +182,9 @@ export function RequestForm(props: Props) {
 
   return (
     <>
-      <PageHead
+      <SidePage
+        className="request-page"
+        picture={<Room kind="request" data={{ workflow: 'draft' }} />}
         title={
           rejected === undefined
             ? byAi
@@ -189,11 +192,13 @@ export function RequestForm(props: Props) {
               : `${team}에 보낼 요청서를 써 주십시오.`
             : '요청서가 반려되었습니다. 이유를 확인해 주십시오.'
         }
-        sub={
-          rejected ??
-          `숫자는 기준일 값으로 고정했습니다. 원인과 요청할 일을 ${byAi ? '확인하고 고치십시오.' : '적어 주십시오.'}`
+        foot={
+          <p>
+            {rejected ??
+              `숫자는 기준일 값으로 고정했습니다. 원인과 요청할 일을 ${byAi ? '확인하고 고치십시오.' : '적어 주십시오.'}`}
+          </p>
         }
-      />
+      >
       <form
         id="form"
         className="split paper-side request-sheet"
@@ -261,6 +266,7 @@ export function RequestForm(props: Props) {
           <History items={history} />
         )}
       </form>
+      </SidePage>
       <div className="decide draft-decision">
         {desktop && days}
         <p>승인받기 전에는 {team}에 보이지 않습니다.</p>

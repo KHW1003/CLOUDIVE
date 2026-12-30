@@ -3,6 +3,7 @@ import { useRef, type ReactNode } from 'react'
 import { CityJump } from '@/components/CityJump'
 import { SmallLine } from '@/components/charts/DayLine'
 import { RuleChart, type Rules, type RuleSpot } from '@/components/charts/RuleChart'
+import { Button } from '@/components/Button'
 import { GradeLabel } from '@/components/Labels'
 import { Figure } from '@/components/PageHead'
 import { CASE_STATUS, type CaseStatus } from '@/lib/codes'
@@ -11,8 +12,11 @@ import { fixOf, type Cause } from '@/lib/fixes'
 import { cost, costChange, rate } from '@/lib/format'
 import { withTo } from '@/lib/particle'
 
-export type HomeItem = Finding & {
-  /** 왜 먼저 볼 비용인지 한 문장 */
+export type HomeItem = Omit<Finding, 'average' | 'rate' | 'share'> & {
+  /** 지난 4주 평균과 늘어난 비율. 새로 생긴 비용이면 null */
+  average: number | null
+  rate: number | null
+  /** 왜 먼저 볼 비용인지 한 문장. 모르면 빈 글자 */
   why: string
   /** 조사에서 찾은 원인. 조사하지 않았거나 판단을 보류하면 null */
   cause: Cause | null
@@ -25,24 +29,28 @@ export type HomeItem = Finding & {
 }
 
 type Props = {
+  /** 먼저 볼 비용 */
   items: HomeItem[]
+  /** 확인할 비용 전체의 수. items 보다 많으면 목록으로 보낸다 */
+  total?: number
+  onList?: () => void
   /** 비용이 늘어난 모든 곳과 알림 기준 */
   spots: RuleSpot[]
-  rules: Rules
+  rules: Partial<Rules>
   /** 지금 할 일 하나 */
   action?: ReactNode
   /** 비용 도시. 핵심 한 문장을 넣어 돌려준다 */
   city: (headline: ReactNode) => ReactNode
 }
 
-export function HomeView({ items, spots, rules, action, city }: Props) {
+export function HomeView({ items, total = items.length, spots, rules, action, city, onList }: Props) {
   const listHeading = useRef<HTMLHeadingElement>(null)
   const top = items[0]
   if (!top) {
     return city(
       <>
         <h1>알림 기준을 넘은 곳이 없습니다.</h1>
-        <p className="lead">비용이 평소의 1.3배를 넘으면 이곳에서 알려 드립니다.</p>
+        <p className="lead">비용이 알림 기준을 넘으면 이곳에서 알려 드립니다.</p>
       </>,
     )
   }
@@ -51,16 +59,25 @@ export function HomeView({ items, spots, rules, action, city }: Props) {
       {city(
         <>
           <h1 className="home-headline">
-            {top.project} 비용이 <em className={top.grade}>{rate(top.rate)}</em> 늘었습니다.
+            {top.rate === null ? (
+              `${top.project}에 새 비용이 생겼습니다.`
+            ) : (
+              <>
+                {top.project} 비용이 <em className={top.grade}>{rate(top.rate)}</em> 늘었습니다.
+              </>
+            )}
           </h1>
           <p className="lead">
             {top.team && `${teamName(top.team)}의 `}
-            {top.service} 비용이 한 주 {cost(top.average)}에서 {withTo(cost(top.recent))} 늘었습니다.
+            {top.service} 비용이{' '}
+            {top.average === null
+              ? `최근 7일에 ${cost(top.recent)} 나왔습니다.`
+              : `한 주 ${cost(top.average)}에서 ${withTo(cost(top.recent))} 늘었습니다.`}
           </p>
           <div className="acts">
             {action}
             <CityJump target={listHeading}>
-              확인할 비용 {items.length}건
+              확인할 비용 {total}건
               <span className="sr-only"> 목록과 알림 기준 그래프로 이동</span>
             </CityJump>
           </div>
@@ -69,7 +86,7 @@ export function HomeView({ items, spots, rules, action, city }: Props) {
       <div className="split">
         <section>
           <h2 ref={listHeading} className="city-jump-target" tabIndex={-1}>
-            확인할 비용 {items.length}건
+            확인할 비용 {total}건
           </h2>
           <ol className="todo">
             {items.map((item) => (
@@ -79,13 +96,20 @@ export function HomeView({ items, spots, rules, action, city }: Props) {
               </li>
             ))}
           </ol>
+          {onList && (
+            <p className="acts">
+              <Button onClick={onList}>건 목록에서 모두 보기</Button>
+            </p>
+          )}
         </section>
-        <Figure
-          title={`왜 이 ${items.length}건을 알렸나`}
-          note="두 값이 모두 기준을 넘은 곳만 알립니다. 점을 가리키면 이름과 값이 나옵니다."
-        >
-          <RuleChart spots={spots} rules={rules} />
-        </Figure>
+        {(rules.warning ?? rules.caution) && (
+          <Figure
+            title={`왜 이 ${total}건을 알렸나`}
+            note="두 값이 모두 기준을 넘은 곳만 알립니다. 점을 가리키면 이름과 값이 나옵니다."
+          >
+            <RuleChart spots={spots} rules={rules} />
+          </Figure>
+        )}
       </div>
     </>
   )
@@ -127,7 +151,11 @@ function Item({ item }: { item: HomeItem }) {
         <small>{teamName(item.team)}</small>
       </span>
       <b className={`sum ${item.grade}`}>{costChange(item.change)}</b>
-      <SmallLine days={item.days} usual={item.average / 7} grade={item.grade} />
+      {item.days.length > 1 ? (
+        <SmallLine days={item.days} usual={(item.average ?? 0) / 7} grade={item.grade} />
+      ) : (
+        <span className="small-line" />
+      )}
       <span className="why">{item.why}</span>
       <span className="state">
         <b>{item.turn?.label ?? '끝난 건'}</b> {CASE_STATUS[item.status]}

@@ -7,10 +7,13 @@ import { RankBars } from '@/components/charts/RankBars'
 import { Units } from '@/components/charts/Units'
 import { DataTable } from '@/components/DataTable'
 import { ConfirmDialog } from '@/components/Dialog'
-import { Decide, Figure, PageHead } from '@/components/PageHead'
+import { GradeLabel } from '@/components/Labels'
+import { Decide, Figure } from '@/components/PageHead'
+import { SidePage } from '@/components/SidePage'
 import { showToast } from '@/components/toastStore'
+import { Room } from '@/features/rooms/Room'
 import { whereIs } from '@/lib/cloud'
-import { CASE_KIND, CASE_STATUS, GRADE, NO_TAG, type CaseKind, type CaseStatus } from '@/lib/codes'
+import { CASE_STATUS, GRADE, NO_TAG, type CaseKind, type CaseStatus } from '@/lib/codes'
 import { teamName, type DayCost, type Finding } from '@/lib/cost'
 import { cost, monthDay, rate, rateChange } from '@/lib/format'
 
@@ -240,78 +243,82 @@ export function CaseView({
 
   return (
     <>
-      <div className="case-overview">
-        <PageHead
-          metric={[isIdle ? '안 쓰는 곳의 최근 7일 비용' : '최근 7일 증가액', `${finding.project} ${finding.service}`, team, whereIs(finding.regions)]
-            .filter(Boolean)
-            .join(' · ')}
-          big={
-            <>
-              <span className="case-meta">
-                <span className={finding.grade}>
-                  <span aria-hidden="true">⚠︎</span> {isIdle ? CASE_KIND.idle : GRADE[finding.grade]}
-                </span>
-                <span>{CASE_STATUS[status]}</span>
-                {falling && <span>줄어드는 중</span>}
-                {foundOn && (
-                  <span>
-                    찾은 날 {/^(\d{4})-\d{2}-\d{2}$/.test(foundOn) ? monthDay(foundOn) : foundOn}
-                  </span>
-                )}
+      <SidePage
+        className="case-overview"
+        asName
+        metric={
+          <span className="case-meta">
+            <GradeLabel grade={finding.grade} kind={kind} />
+            <span>{CASE_STATUS[status]}</span>
+            {falling && <span>줄어드는 중</span>}
+            {foundOn && (
+              <span>
+                찾은 날 {/^(\d{4})-\d{2}-\d{2}$/.test(foundOn) ? monthDay(foundOn) : foundOn}
               </span>
-              <span className={finding.grade}>
-                {!isIdle && <small>{finding.change < 0 ? '▼' : '▲'}</small>}
-                {cost(Math.abs(finding.change))}
-              </span>
-            </>
-          }
-          title={investigation?.title ?? headline(kind, finding.rate)}
-          sub={
-            investigation && (
-              <>
-                {investigation.cause} <span className="by">AI 추정</span>
-              </>
-            )
-          }
-          figure={
-            <>
-              <dl className="figures">
-                <div>
-                  <dt>평소 한 주</dt>
-                  <dd>{cost(finding.average)}</dd>
-                </div>
-                <div>
-                  <dt>최근 7일</dt>
-                  <dd>{cost(finding.recent)}</dd>
-                </div>
-                <div>
-                  <dt>평소보다</dt>
-                  <dd className={finding.rate === null || finding.rate > 0 ? 'hot' : undefined}>
-                    {finding.rate === null && !isIdle ? '새 비용' : rateChange(finding.rate)}
-                  </dd>
-                </div>
-                <div>
-                  <dt>회사 전체 증가액 중</dt>
-                  <dd>
-                    {rate(finding.share)}
-                    {finding.share !== null && <Ring value={finding.share} />}
-                  </dd>
-                </div>
-              </dl>
-              {days.length > 0 && (
-                <Figure title="최근 5주의 하루 비용">
-                  <DayLine
-                    days={days}
-                    usual={finding.average ? finding.average / 7 : undefined}
-                    since={since}
-                    grade={finding.grade}
-                  />
-                </Figure>
-              )}
-            </>
-          }
-        />
-      </div>
+            )}
+          </span>
+        }
+        title={`${finding.project} ${finding.service}`}
+        sub={[team, whereIs(finding.regions)].filter(Boolean).join(' · ')}
+        picture={
+          <Room
+            kind="case"
+            data={{
+              grade: isIdle ? null : finding.grade,
+              grown: units !== undefined && units.after > units.before,
+            }}
+          />
+        }
+        foot={
+          <p className={`side-value huge ${isIdle ? '' : finding.grade}`}>
+            <small>{isIdle ? '안 쓰는 곳의 최근 7일 비용' : '최근 7일 증가액'}</small>
+            <b>
+              {!isIdle && <i aria-hidden="true">{finding.change < 0 ? '▼' : '▲'}</i>}
+              {cost(Math.abs(finding.change))}
+            </b>
+          </p>
+        }
+      >
+        <h1>{investigation?.title ?? headline(kind, finding.rate)}</h1>
+        {investigation && (
+          <p className="lead">
+            {investigation.cause} <span className="by">AI 추정</span>
+          </p>
+        )}
+        {days.length > 0 && (
+          <Figure title="최근 5주의 하루 비용">
+            <DayLine
+              days={days}
+              usual={finding.average ? finding.average / 7 : undefined}
+              since={since}
+              grade={finding.grade}
+            />
+          </Figure>
+        )}
+        <dl className="figures">
+          <div>
+            <dt>평소 한 주</dt>
+            <dd>{cost(finding.average)}</dd>
+          </div>
+          <div>
+            <dt>최근 7일</dt>
+            <dd>{cost(finding.recent)}</dd>
+          </div>
+          <div>
+            <dt>평소보다</dt>
+            <dd className={finding.rate === null || finding.rate > 0 ? 'hot' : undefined}>
+              {finding.rate === null && !isIdle ? '새 비용' : rateChange(finding.rate)}
+            </dd>
+          </div>
+          <div>
+            <dt>회사 전체 증가액 중</dt>
+            <dd>
+              {rate(finding.share)}
+              {finding.share !== null && <Ring value={finding.share} />}
+            </dd>
+          </div>
+        </dl>
+      </SidePage>
       <div className="split even">
         <div>
           {units && (

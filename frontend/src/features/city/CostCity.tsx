@@ -22,7 +22,10 @@ type Props = {
   children?: ReactNode
 }
 
-const growth = ({ recent, average }: CityPlace) => recent / average - 1
+const growth = ({ recent, average }: CityPlace) => (average > 0 ? recent / average - 1 : null)
+/** 견줄 비용이 없으면 새로 생긴 것이다 */
+const growthText = (place: CityPlace) =>
+  growth(place) === null ? '새 비용' : rateChange(growth(place))
 
 export function CostCity({ places, most, picked, onPick, pointed, tools, children }: Props) {
   const box = useRef<HTMLDivElement>(null)
@@ -80,7 +83,7 @@ export function CostCity({ places, most, picked, onPick, pointed, tools, childre
               place.project,
               place.service,
               whereIs(place.regions),
-              rateChange(growth(place)),
+              growthText(place),
               place.grade ? GRADE[place.grade] : '정상',
               teamName(place.team),
             ]
@@ -107,7 +110,7 @@ export function CostCity({ places, most, picked, onPick, pointed, tools, childre
               >
                 <b>
                   <Icon name={place.grade} />
-                  {GRADE[place.grade]} {rateChange(growth(place))}
+                  {GRADE[place.grade]} {growthText(place)}
                 </b>
                 <span>
                   <i>{teamName(place.team)} </i>
@@ -125,7 +128,7 @@ export function CostCity({ places, most, picked, onPick, pointed, tools, childre
               {tip.regions && <span className="where">{whereIs(tip.regions)}</span>}
               최근 7일 {cost(tip.recent)}, 평소 {cost(tip.average)}
               <strong>
-                {costChange(tip.recent - tip.average)} ({rate(Math.abs(growth(tip)))})
+                {costChange(tip.recent - tip.average)} {growth(tip) !== null && ` (${rate(Math.abs(growth(tip)!))})`}
               </strong>
             </>
           )}
@@ -138,7 +141,7 @@ export function CostCity({ places, most, picked, onPick, pointed, tools, childre
             처음 방향
           </button>
         )}
-        <span className="turns">
+        <span className="city-turns">
         <button type="button" className="small-button" aria-label="왼쪽으로 돌리기" onClick={() => city.current?.rotate(-1)}>
           <Icon name="reset" />
         </button>

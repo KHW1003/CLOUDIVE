@@ -3,7 +3,8 @@ import { CompareTable } from '@/components/CompareTable'
 import { DayBars } from '@/components/charts/DayBars'
 import { Donut } from '@/components/charts/Donut'
 import { HeatGrid, type HeatRow } from '@/components/charts/HeatGrid'
-import { Figure, PageHead } from '@/components/PageHead'
+import { Figure } from '@/components/PageHead'
+import { SidePage } from '@/components/SidePage'
 import type { DayCost } from '@/lib/cost'
 import { cost, costChange, monthDay, monthDayWeek } from '@/lib/format'
 
@@ -81,8 +82,41 @@ export function CostsView(props: Props) {
   const change = (part: Partial<CostQuery>) => onChange({ ...query, ...part })
 
   return (
-    <>
-      <div className="cost-head">
+    <SidePage
+      className="cost-page"
+          metric={
+            day ? `${monthDayWeek(date)} 하루 비용` : `${monthDay(a.from)}부터 ${monthDay(a.to)}까지 비용`
+          }
+          big={has[0] ? cost(total(0)) : undefined}
+          title={
+            !has[0]
+              ? `이 ${day ? '날짜' : '기간'}에는 기록이 없습니다.`
+              : !has[1]
+                ? `${labels[1]}에는 기록이 없어 견줄 수 없습니다.`
+                : `${labels[1]}${day || query.periods ? '' : ' 같은 날까지'}보다 ${cost(Math.abs(gap))} ` +
+                  `${gap < 0 ? '적습니다' : '많습니다'}.`
+          }
+          sub={[
+            !comparable
+              ? ''
+              : top && more(top) > 0
+                ? `가장 많이 늘어난 곳은 ${top.name}(${costChange(more(top))})입니다.`
+                : '늘어난 곳이 없습니다.',
+            !day && differentLength ? '두 기간의 길이가 다릅니다.' : '',
+            limited ? '다른 팀은 합계만 볼 수 있습니다.' : '',
+          ]
+            .filter(Boolean)
+            .join(' ')}
+          picture={
+            <Figure title="최근 4주의 회사 전체 하루 비용" note="막대를 누르면 그날 비용을 봅니다.">
+              <DayBars
+                days={days}
+                picked={day ? date : null}
+                onPick={(picked) => change({ mode: 'day', date: picked })}
+              />
+            </Figure>
+          }
+      >
         <div className="tools cost-filters">
           <div className="seg" role="group" aria-label="보는 방법">
             <button type="button" aria-pressed={day} onClick={() => change({ mode: 'day' })}>
@@ -129,60 +163,6 @@ export function CostsView(props: Props) {
             </>
           )}
         </div>
-        <PageHead
-          metric={
-            day ? `${monthDayWeek(date)} 하루 비용` : `${monthDay(a.from)}부터 ${monthDay(a.to)}까지 비용`
-          }
-          big={has[0] ? cost(total(0)) : undefined}
-          title={
-            !has[0]
-              ? `이 ${day ? '날짜' : '기간'}에는 기록이 없습니다.`
-              : !has[1]
-                ? `${labels[1]}에는 기록이 없어 견줄 수 없습니다.`
-                : `${labels[1]}${day || query.periods ? '' : ' 같은 날까지'}보다 ${cost(Math.abs(gap))} ` +
-                  `${gap < 0 ? '적습니다' : '많습니다'}.`
-          }
-          sub={[
-            !comparable
-              ? ''
-              : top && more(top) > 0
-                ? `가장 많이 늘어난 곳은 ${top.name}(${costChange(more(top))})입니다.`
-                : '늘어난 곳이 없습니다.',
-            !day && differentLength ? '두 기간의 길이가 다릅니다.' : '',
-            limited ? '다른 팀은 합계만 볼 수 있습니다.' : '',
-          ]
-            .filter(Boolean)
-            .join(' ')}
-          figure={
-            <Figure title="최근 4주의 회사 전체 하루 비용" note="막대를 누르면 그날 비용을 봅니다.">
-              <DayBars
-                days={days}
-                picked={day ? date : null}
-                onPick={(picked) => change({ mode: 'day', date: picked })}
-              />
-            </Figure>
-          }
-        />
-      </div>
-      <div className="split">
-        {heat.length > 0 && (
-          <Figure title="어느 팀이 언제 늘었나">
-            <HeatGrid
-              rows={heatRows}
-              picked={day ? date : null}
-              onPick={(picked) => change({ mode: 'day', date: picked })}
-            />
-          </Figure>
-        )}
-        {slices.length > 0 && (
-          <Figure title={`${day ? monthDay(date) : labels[0]} 비용을 어디에 썼나`}>
-            <Donut
-              label={`${GROUP[by]}별 비용`}
-              slices={slices.map(({ name, values }) => ({ id: name, name, value: values[0]! }))}
-            />
-          </Figure>
-        )}
-      </div>
       <section>
         <div className="tools cost-groups">
           <h2>{GROUP[by]}별 비용</h2>
@@ -214,7 +194,26 @@ export function CostsView(props: Props) {
           <p className="note">견줄 기록이 없습니다.</p>
         )}
       </section>
-    </>
+      <div className="split">
+        {heat.length > 0 && (
+          <Figure title="어느 팀이 언제 늘었나">
+            <HeatGrid
+              rows={heatRows}
+              picked={day ? date : null}
+              onPick={(picked) => change({ mode: 'day', date: picked })}
+            />
+          </Figure>
+        )}
+        {slices.length > 0 && (
+          <Figure title={`${day ? monthDay(date) : labels[0]} 비용을 어디에 썼나`}>
+            <Donut
+              label={`${GROUP[by]}별 비용`}
+              slices={slices.map(({ name, values }) => ({ id: name, name, value: values[0]! }))}
+            />
+          </Figure>
+        )}
+      </div>
+    </SidePage>
   )
 }
 

@@ -36,6 +36,8 @@ function inOrder(places: CityPlace[]) {
 }
 
 const NO_TEAM = ''
+/** 견줄 비용이 없으면 null */
+const growth = (recent: number, average: number) => (average > 0 ? recent / average - 1 : null)
 /** 팀마다 더한 비용 */
 function byTeam(places: CityPlace[]) {
   return [...new Set(places.map((place) => place.team))].map((team) => {
@@ -44,7 +46,7 @@ function byTeam(places: CityPlace[]) {
       id: team ?? NO_TEAM,
       name: teamName(team),
       value: add(own, 'recent'),
-      change: add(own, 'recent') / add(own, 'average') - 1,
+      change: growth(add(own, 'recent'), add(own, 'average')) ?? undefined,
     }
   })
 }
@@ -140,7 +142,7 @@ export function CityStage({ days, picked, onPick, detail, children }: Props) {
           {cost(recent)}
         </strong>
         <p className="metric-rate">
-          지난 4주 평균보다 <b>{rateChange(recent / average - 1)}</b>
+          지난 4주 평균보다 <b>{rateChange(growth(recent, average))}</b>
         </p>
       </div>
       <div className="city-task" data-over-city>
@@ -169,7 +171,7 @@ export function CityStage({ days, picked, onPick, detail, children }: Props) {
               { label: '최근 7일', number: true, cell: (place) => cost(place.recent) },
               { label: '지난 4주 평균', number: true, cell: (place) => cost(place.average) },
               { label: '차이', number: true, cell: (place) => costChange(place.recent - place.average) },
-              { label: '비율', number: true, cell: (place) => rateChange(place.recent / place.average - 1) },
+              { label: '비율', number: true, cell: (place) => rateChange(growth(place.recent, place.average)) },
               { label: '등급', cell: (place) => place.grade && <GradeLabel grade={place.grade} /> },
             ]}
           />
