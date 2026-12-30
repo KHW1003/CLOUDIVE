@@ -554,6 +554,13 @@ main .inbox-reply.delivered .answer > h2 {
 .report-paper .page-head.two { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 72px; padding-top: 0; }
 .report-paper .page-head .lead { margin-top: 0; }
 .report-paper .lead + .note { margin-top: 10px; }
+/* 비용이 여덟 자리면 이름 자리가 없어져 한 글자씩 꺾인다. 이름을 윗줄에 둔다 */
+@media screen {
+  @container legend (max-width: 300px) {
+    .report-paper .donut ul.single-legend:has(small) li span[title] { grid-column: 2 / -1; }
+    .report-paper .donut ul.single-legend:has(small) li b { grid-column: 3; }
+  }
+}
 @media screen and (min-width: 960px) {
   .report-paper .donut ul.single-legend:has(small) {
     column-gap: 5px;
@@ -995,6 +1002,12 @@ main .inbox-reply.delivered .answer > h2 {
   .report-paper .plot { height: 110px; }
   .report-paper .plot .peak { margin-bottom: 7px; font-size: 12px; }
   .rows td { padding-block: 4px; }
+  /* 표 두 개를 A4 한 장에 넣는다 */
+  .report-paper :is(.rows, .data-table) { font-size: 12px; line-height: 1.4; }
+  .report-paper :is(.rows, .data-table) th { height: auto; padding-block: 0 4px; font-size: 11px; }
+  .report-paper :is(.rows, .data-table) td { height: auto; padding-block: 3px; }
+  .report-paper section > .note { font-size: 11px; line-height: 1.4; }
+  main .report-paper section > h2 { margin-bottom: 6px; padding-top: 8px; font-size: 15px; }
   .figure, .rows { break-inside: avoid; }
   .product > footer { margin-top: 8px; padding: 6px 0 0; }
 }
