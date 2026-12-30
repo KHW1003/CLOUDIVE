@@ -5,10 +5,15 @@ from decimal import ROUND_HALF_UP, Decimal
 
 from sqlalchemy.orm import Session
 
+from app.auth.models import User
 from app.cases.models import Case
-from app.common.codes import NoticeKind, Role
+from app.common.codes import Grade, NoticeKind, Role
+from app.common.errors import ApiError
+from app.common.schemas import Page, PageParams
 from app.detection.models import DetectionResult, DetectionRun
 from app.notices import repository
+from app.notices.models import Notification
+from app.notices.schemas import NoticeOut
 from app.settings.service import get_settings
 
 KST = timezone(timedelta(hours=9))
@@ -146,3 +151,58 @@ def send_case_alerts(db: Session, run_id: int, *, is_auto: bool = False) -> None
                 count=count,
                 visible_at=visible_at,
             )
+
+
+def read_notices(db: Session, user: User, paging: PageParams) -> Page[NoticeOut]:
+    rows, total = repository.find_notices(
+        db, user.id, datetime.now(UTC), paging.offset, paging.size
+    )
+    return Page(
+        items=[
+            NoticeOut(
+                id=notice.id,
+                kind=notice.kind,
+                text=notice.message,
+                about=f"{project_id} {service}" if project_id else None,
+                base_date=notice.base_date,
+                is_read=notice.read_at is not None,
+                link=_link_to(notice, user.role, request_id),
+            )
+            for notice, project_id, service, request_id in rows
+        ],
+        total=total,
+        page=paging.page,
+        size=paging.size,
+    )
+
+
+def _link_to(notice: Notification, role: str, request_id: int | None) -> str:
+    """알림을 누르면 가는 화면 (F-03-01)."""
+    match notice.kind:
+        case NoticeKind.SYSTEM_FAILED:
+            return "/data"
+        case NoticeKind.CAUTION_GROUP if notice.case_id is None:
+            # 그새 닫은 건도 보여야 알림의 건수와 맞는다
+            return f"/cases?state=all&grade={Grade.CAUTION}&found_date={notice.base_date}"
+        case NoticeKind.TEAM_NEEDED:
+            return f"/tags?id={notice.case_id}"
+        case (
+            NoticeKind.WARNING
+            | NoticeKind.REMINDER
+            | NoticeKind.CAUTION_GROUP
+            | NoticeKind.TEAM_SET
+        ):
+            return f"/cases/{notice.case_id}"
+        case NoticeKind.APPROVAL_NEEDED:
+            return f"/approvals?id={request_id}"
+    # 나머지는 모두 요청서의 알림이다
+    return f"/inbox?id={request_id}" if role == Role.RECEIVER else f"/requests/{request_id}"
+
+
+def read_notice(db: Session, notice_id: int, user: User) -> None:
+    """읽음으로 바꾼다. 남의 알림과 아직 보이지 않는 알림은 없는 것으로 답한다."""
+    now = datetime.now(UTC)
+    notice = repository.find_notice(db, notice_id, user.id, now)
+    if notice is None:
+        raise ApiError("not_found")
+    notice.read_at = notice.read_at or now

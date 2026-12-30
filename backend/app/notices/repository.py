@@ -1,6 +1,7 @@
-from datetime import date
+from collections.abc import Sequence
+from datetime import date, datetime
 
-from sqlalchemy import select
+from sqlalchemy import ColumnElement, Row, func, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
@@ -79,4 +80,59 @@ def add_notices(db: Session, rows: list[dict[str, object]]) -> int:
             .returning(Notification.id),
             rows,
         ).all()
+    )
+
+
+def _shown_to(user_id: int, now: datetime) -> tuple[ColumnElement[bool], ...]:
+    """이 사람이 지금 볼 수 있는 알림. 자동 탐지의 알림은 알림 시각 전에는 없는 것과 같다."""
+    return Notification.user_id == user_id, Notification.visible_at <= now
+
+
+def find_notices(
+    db: Session, user_id: int, now: datetime, offset: int, limit: int
+) -> tuple[Sequence[Row], int]:
+    """(알림, 프로젝트, 서비스, 그때의 요청서)와 전체 수. 읽지 않은 것 먼저, 그 안에서 최신순."""
+    shown = _shown_to(user_id, now)
+    # 새 요청서를 쓴 뒤에도 옛 알림은 알림이 생길 때의 요청서로 간다
+    request_id = (
+        select(func.max(Request.id))
+        .where(
+            Request.case_id == Notification.case_id, Request.created_at <= Notification.created_at
+        )
+        .scalar_subquery()
+    )
+    rows = db.execute(
+        select(Notification, Case.project_id, Case.service, request_id)
+        .outerjoin(Case, Case.id == Notification.case_id)
+        .where(*shown)
+        .order_by(
+            Notification.read_at.is_not(None),
+            Notification.visible_at.desc(),
+            Notification.id.desc(),
+        )
+        .offset(offset)
+        .limit(limit)
+    ).all()
+    return rows, db.scalar(select(func.count()).select_from(Notification).where(*shown))
+
+
+def count_unread(db: Session, user_id: int, now: datetime) -> int:
+    return db.scalar(
+        select(func.count())
+        .select_from(Notification)
+        .where(*_shown_to(user_id, now), Notification.read_at.is_(None))
+    )
+
+
+def find_notice(db: Session, notice_id: int, user_id: int, now: datetime) -> Notification | None:
+    return db.scalar(
+        select(Notification).where(Notification.id == notice_id, *_shown_to(user_id, now))
+    )
+
+
+def mark_all_read(db: Session, user_id: int, now: datetime) -> None:
+    db.execute(
+        update(Notification)
+        .where(*_shown_to(user_id, now), Notification.read_at.is_(None))
+        .values(read_at=now)
     )
