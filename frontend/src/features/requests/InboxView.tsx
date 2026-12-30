@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { Button } from '@/components/Button'
 import { ConfirmDialog } from '@/components/Dialog'
 import { TwoBars } from '@/components/charts/TwoBars'
-import { Figure, PageHead } from '@/components/PageHead'
+import { Decide, Figure, PageHead } from '@/components/PageHead'
 import { hideToast, showToast } from '@/components/toastStore'
 import type { CaseStatus } from '@/lib/codes'
 import { Letter, type ActionRequest, type HistoryItem, type People } from './parts'
@@ -17,14 +17,28 @@ type Props = {
   onStart: () => void
   onDone: (answer: string) => void
   onUnable: (reason: string) => void
+  /** 오늘로 치는 기준일. 비우면(시안) 남은 날을 dueDays 로 보여 준다 */
+  today?: string
+  /** 이미 보낸 회신, 또는 취소한 이유 */
+  sent?: string
+  pending?: boolean
+  /** 쓰던 글이 있는지 알려 준다. 나갈 때 묻는 데 쓴다 */
+  onDirty?: (dirty: boolean) => void
+  /** 목록에서 골라 들어왔을 때 돌아가는 버튼 */
+  onList?: () => void
 }
 
 function focusReason(element: HTMLDivElement | null) {
   element?.querySelector('textarea')?.focus()
 }
 
-export function InboxView({ request, status, people, onStart, onDone, onUnable }: Props) {
-  const [answer, setAnswer] = useState('')
+export function InboxView(props: Props) {
+  const { request, status, people, today, sent, pending, onStart, onDone, onUnable, onList } = props
+  const [answer, setText] = useState('')
+  const setAnswer = (text: string) => {
+    setText(text)
+    props.onDirty?.(text.trim() !== '')
+  }
   const [reasonOpen, setReasonOpen] = useState(false)
   const [missed, setMissed] = useState(0)
   /** 보내기 전에 한 번 더 묻는 회신 */
@@ -41,6 +55,8 @@ export function InboxView({ request, status, people, onStart, onDone, onUnable }
     done_reply: ['회신을 보냈습니다.', '작성자가 확인하면 마칩니다.'],
     unable_reply: ['처리 불가로 회신했습니다.', '작성자가 다음 일을 정합니다.'],
     closed: ['이 요청은 끝났습니다.', '작성자가 회신을 확인했습니다.'],
+    canceled: ['요청서가 취소되었습니다.', '이 요청은 처리하지 않아도 됩니다.'],
+    dismissed: ['이 요청은 끝났습니다.', '이상 아님으로 닫았습니다.'],
   }
   const head = heads[status]
   if (!head) {
@@ -69,7 +85,7 @@ export function InboxView({ request, status, people, onStart, onDone, onUnable }
       setReasonOpen(true)
       return
     }
-    send('unable', '처리할 수 없는 이유를 적어 주십시오.')()
+    send('unable', '이유를 써 주십시오.')()
   }
   const reasonBox = (
     <ReasonBox
@@ -89,6 +105,7 @@ export function InboxView({ request, status, people, onStart, onDone, onUnable }
   return (
     <>
       <PageHead title={head[0]} sub={head[1]} />
+      {sent && <blockquote className="request-reply">{sent}</blockquote>}
       <div className={arrived ? 'inbox-reply delivered' : working ? 'inbox-reply' : undefined}>
         <Letter
           request={request}
@@ -96,21 +113,26 @@ export function InboxView({ request, status, people, onStart, onDone, onUnable }
           people={people}
           compact={working}
           remainingDays={working ? request.dueDays : undefined}
+          today={working ? today : undefined}
         />
         {working && (
           <section className="answer">
             <h2>{arrived ? '처리할 수 있습니까?' : '회신 쓰기'}</h2>
             {!arrived && reasonBox}
             <div className="acts">
-              <Button aria-expanded={arrived ? reasonOpen : undefined} onClick={unable}>
+              <Button
+                pending={pending}
+                aria-expanded={arrived ? reasonOpen : undefined}
+                onClick={unable}
+              >
                 처리 불가로 회신
               </Button>
               {arrived ? (
-                <Button primary onClick={start}>
+                <Button primary pending={pending} onClick={start}>
                   처리 시작하기
                 </Button>
               ) : (
-                <Button primary onClick={send('done', '한 일을 적어 주십시오.')}>
+                <Button primary pending={pending} onClick={send('done', '한 일을 써 주십시오.')}>
                   회신 보내기
                 </Button>
               )}
@@ -131,11 +153,17 @@ export function InboxView({ request, status, people, onStart, onDone, onUnable }
               grade={request.grade}
             />
             <p className="inbox-cause">
-              <span className="by">AI 추정</span> {request.cause}
+              <span className="by">{request.byAi === false ? '추정 원인' : 'AI 추정'}</span>{' '}
+              {request.cause}
             </p>
           </Figure>
         )}
       </div>
+      {onList && (
+        <Decide text="다른 요청서도 확인할 수 있습니다.">
+          <Button onClick={onList}>받은 요청서로 가기</Button>
+        </Decide>
+      )}
       {sending && (
         <ConfirmDialog
           title={sending === 'done' ? '완료로 회신합니까?' : '처리 불가로 회신합니까?'}

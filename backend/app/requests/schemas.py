@@ -5,7 +5,7 @@ from typing import Literal
 
 from pydantic import Field
 
-from app.common.codes import CaseStatus, EventType
+from app.common.codes import CaseStatus, EventType, Grade
 from app.common.schemas import ApiModel, CostNumber, NamedRef, RateNumber
 
 
@@ -66,6 +66,7 @@ class RequestOut(ApiModel):
     request_no: int
     version: int
     status: CaseStatus
+    grade: Grade
     title: str
     project_id: str
     service: str
@@ -83,6 +84,7 @@ class RequestOut(ApiModel):
     is_overdue: bool
     waiting_since: date | None
     reject_reason: str | None
+    cancel_reason: str | None
     reply_note: str | None
     versions: list[RequestVersionOut]
     number_warnings: list[str]
