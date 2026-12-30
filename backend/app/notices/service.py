@@ -39,10 +39,10 @@ def notify(
             key = f"{kind}:{target.id}"
             messages = _case_messages(db, kind, target, base_date)
         elif kind == NoticeKind.TEAM_NEEDED:
-            messages = {Role.ADMIN: "담당 팀을 정해야 하는 비용이 있습니다."}
+            messages = {Role.ADMIN: "확인 부서를 지정해야 하는 비용이 있습니다."}
         elif kind == NoticeKind.TEAM_SET:
             messages = {
-                Role.WRITER: f"{target.project_id}의 {target.service} 담당 팀이 정해졌습니다."
+                Role.WRITER: f"{target.project_id}의 {target.service} 확인 부서가 정해졌습니다."
             }
         else:
             request, author, team = repository.find_request(db, target.id)

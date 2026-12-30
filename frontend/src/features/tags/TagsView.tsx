@@ -1,4 +1,4 @@
-/** S-10 태그 현황의 모양: 태그가 없는 비용과 담당 팀 지정 */
+/** S-10 태그 현황의 모양: 태그가 없는 비용과 확인 부서 지정 */
 import { useState, type ReactNode } from 'react'
 import { Button } from '@/components/Button'
 import { Gauge } from '@/components/charts/Gauge'
@@ -10,7 +10,7 @@ import { cost, rate } from '@/lib/format'
 
 export type TeamPick = { team: string; confidence: number; reason?: string }
 
-/** 관리자가 담당 팀을 정할 때만 넘긴다 */
+/** 관리자가 확인 부서를 지정할 때만 넘긴다 */
 type Assign = {
   finding: Finding
   picks: TeamPick[]
@@ -105,7 +105,7 @@ function AssignTeam({
   const { project } = finding
   const assignButton = (
     <Button primary disabled={!chosen} onClick={() => setAsking(true)}>
-      {chosen ? `${teamName(chosen)}으로 지정하기` : '담당 팀으로 지정하기'}
+      {chosen ? `${teamName(chosen)}으로 지정하기` : '확인 부서로 지정하기'}
     </Button>
   )
   return (
@@ -115,21 +115,21 @@ function AssignTeam({
         big={cost(finding.recent)}
         title={
           team
-            ? `${project} 비용의 담당을 ${teamName(team)}으로 정했습니다.`
+            ? `${project} 비용의 확인 부서를 ${teamName(team)}으로 지정했습니다.`
             : `비용이 ${rate(finding.rate)} 늘었지만 누구에게 물어볼지 모릅니다.`
         }
         sub={
           team
             ? '작성자에게 알렸습니다. 원래 태그와 태그가 모두 붙은 비율은 그대로입니다.'
-            : '팀 태그(비용에 붙이는 팀 이름표)가 비어 있습니다. 담당 팀을 정하면 작성자가 요청서를 쓸 수 있습니다.'
+            : '팀 태그(비용에 붙이는 팀 이름표)가 비어 있습니다. 확인 부서를 지정하면 작성자가 요청서를 쓸 수 있습니다.'
         }
         figure={
           <Figure
-            title="담당 팀 추천"
+            title="확인 부서 추천"
             note={recommend ? '1순위가 점선 기준보다 낮으면 추천하지 않습니다.' : undefined}
           >
             {recommend ? (
-              <div className="picks" role="radiogroup" aria-label="담당 팀">
+              <div className="picks" role="radiogroup" aria-label="확인 부서">
                 <span className="pick-heading" aria-hidden="true">확신도</span>
                 <span className="pick-limit" style={{ left: `${SURE * 100}%` }}>
                   <span>{SURE * 100}%</span>
@@ -165,7 +165,7 @@ function AssignTeam({
               <>
                 <p>추천을 보류했습니다.</p>
                 {!teams?.length && picks.length > 0 && (
-                  <div className="manual-teams" role="radiogroup" aria-label="담당 팀">
+                  <div className="manual-teams" role="radiogroup" aria-label="확인 부서">
                     {picks.map((pick) => (
                       <label key={pick.team}>
                         <input
@@ -208,7 +208,7 @@ function AssignTeam({
           <Button onClick={onBack}>기준일로 돌아가기</Button>
         </Decide>
       ) : !recommend && (
-        <Decide text="담당 팀을 고르십시오.">
+        <Decide text="확인 부서를 고르십시오.">
           {assignButton}
         </Decide>
       )}

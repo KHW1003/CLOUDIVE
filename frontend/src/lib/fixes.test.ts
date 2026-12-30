@@ -11,7 +11,7 @@ it('원인 유형마다 해결 방법이 있다', () => {
   }
 })
 
-it('담당 팀을 모르면 원인보다 팀 정하기를 먼저 알려 준다', () => {
+it('확인 부서가 미정이면 원인보다 확인 부서 지정을 먼저 알려 준다', () => {
   expect(fixOf(null, 'usage_up').kind).toBe(NO_TEAM)
   expect(fixOf('공연팀', null).kind).toBe('원인 확인 전')
 })

@@ -231,7 +231,7 @@ function noticesOf({ role, status, asked, assigned, history }: Story): Sent[] {
         id: 'warning-2',
         kind: 'warning',
         text: '비용이 55.0% 늘었습니다.',
-        about: 'data-lake Storage, 담당 팀 모름',
+        about: 'data-lake Storage, 확인 부서 미정',
         date: FOUND_DAY,
         to: 'cases',
       },
@@ -285,7 +285,7 @@ function noticesOf({ role, status, asked, assigned, history }: Story): Sent[] {
         !assigned && {
           id: 'team',
           kind: 'team',
-          text: '담당 팀을 정해 주십시오.',
+          text: '확인 부서를 지정해 주십시오.',
           about: 'data-lake Storage',
           date: FOUND_DAY,
           to: 'tags',

@@ -2,7 +2,7 @@
 
 | 항목 | 내용 |
 |---|---|
-| 문서 버전 | 1.18 |
+| 문서 버전 | 1.19 |
 | 작성일 | 2026-12-23 |
 | 작성 | 해원 |
 | 검토 | 목산, 세환, 채은 |
@@ -87,8 +87,8 @@
 |---|---|---|---|
 | `open` | (건 열기) | 작성자 | `new` → `checked` |
 | `investigate` | 원인 조사, 다시 조사 | 작성자 | 바뀌지 않는다 |
-| `write_request` | 요청서 쓰기, 새로 요청 | 작성자 | `checked` `done_reply` `unable_reply` `canceled` → `drafting`. 담당 팀을 모르면 `checked` → `team_wait` |
-| `set_team` | 팀 지정 | 관리자 | `team_wait` → `checked` |
+| `write_request` | 요청서 쓰기, 새로 요청 | 작성자 | `checked` `done_reply` `unable_reply` `canceled` → `drafting`. 확인 부서가 미정이면 `checked` → `team_wait` |
+| `set_team` | 부서 지정 | 관리자 | `team_wait` → `checked` |
 | `save` | 저장 | 작성자 | 바뀌지 않는다 (`drafting`에서만) |
 | `submit` | 승인 요청 | 작성자 | `drafting` → `approval_wait` |
 | `withdraw` | 거둬들이기 | 작성자 | `approval_wait` → `drafting` |
@@ -147,12 +147,12 @@
 | POST | `/api/cases/{id}/dismiss` | 이상 아님으로 닫기 | 작성자 | F-05-05 | 해원 | 1 |
 | GET | `/api/cases/{id}/events` | 이력 | 작성자, 승인자, 관리자 | F-05-06 | 채은 | 1 |
 | GET | `/api/cases/{id}/tag-suggestions` | 태그 추천과 확신도 | 작성자, 관리자 | F-10-02 | 해원 | 1 |
-| POST | `/api/cases/{id}/team` | 담당 팀 지정 | 관리자 | F-10-04 | 목산 | 1 |
+| POST | `/api/cases/{id}/team` | 확인 부서 지정 | 관리자 | F-10-04 | 목산 | 1 |
 | POST | `/api/cases/{id}/requests` | 요청서 쓰기 또는 새로 요청 | 작성자 | F-05-04, F-06-10 | 채은 | 1 |
 
 - 건을 **여는 일은 `GET`과 나눈다.** 읽기만 해도 상태가 바뀌면, 화면이 다시 불러올 때마다 이력이 잘못 남을 수 있다.
-- `GET /api/cases`가 받는 조건: `state`(`open` 기본, `closed`, `all`), `status`, `grade`, `kind`, `team_id`, `found_date`, `q`(프로젝트 이름), `sort`(`grade` 기본, `oldest`). 관리자의 팀 지정 목록은 `status=team_wait&sort=oldest`로 부른다.
-- 담당 팀을 모르는 건에서 `requests`를 부르면 요청서를 만들지 않고 `{"request_id": null, "status": "team_wait"}`을 돌려준다.
+- `GET /api/cases`가 받는 조건: `state`(`open` 기본, `closed`, `all`), `status`, `grade`, `kind`, `team_id`, `found_date`, `q`(프로젝트 이름), `sort`(`grade` 기본, `oldest`). 관리자의 부서 지정 목록은 `status=team_wait&sort=oldest`로 부른다.
+- 확인 부서가 미정인 건에서 `requests`를 부르면 요청서를 만들지 않고 `{"request_id": null, "status": "team_wait"}`을 돌려준다.
 
 ### 3.4 요청서
 
@@ -465,7 +465,7 @@
 - `load`와 `checks`는 마지막으로 성공한 적재의 것이다. 그 뒤에 실패한 적재가 있으면 `failed_at`에 시각이 있고, 데이터는 그대로다.
 - `raw_rows`와 `mart_rows`는 넣은 줄 수다. 읽은 줄 수는 여기에 `excluded`의 `item_count`를 더한 것이다.
 - `totals`는 기준일까지의 합계다. `source`가 `both`인 `cost_mismatch`는 맞지 않는 조합의 수다.
-- `found`는 그날 새로 찾은 건, `no_team`은 그 가운데 담당 팀을 모르는 건이다. `raised`는 전에 찾은 주의 가운데 그날 경고로 올라간 건이고 `found`에는 들어가지 않는다. 미리 계산한 날(`backfill`)이나 탐지가 실패했을 때는 셋 다 `null`이다.
+- `found`는 그날 새로 찾은 건, `no_team`은 그 가운데 확인 부서가 미정인 건이다. `raised`는 전에 찾은 주의 가운데 그날 경고로 올라간 건이고 `found`에는 들어가지 않는다. 미리 계산한 날(`backfill`)이나 탐지가 실패했을 때는 셋 다 `null`이다.
 - 적재 전이면 404(`not_found`)와 "적재한 데이터가 없습니다."를 준다.
 
 ## 5. 팀원끼리 부르는 함수
@@ -612,3 +612,4 @@ frontend/src/
 | 1.16 | 2026-12-30 | 요청서 목록에 `title` `author` `increase_amount` `waiting_since`를 더하고, 이력의 응답을 적음(4.9). 승인함에 증가액, 쓴 사람, 기다린 날을 보여 주기 위해서다 |
 | 1.17 | 2026-12-30 | 담당 팀 지정(4.10)이 받는 값과 주는 값을 적음 |
 | 1.18 | 2026-12-30 | 요청서 응답에 `grade`와 `cancel_reason`을 더함(4.5). 화면이 경고와 주의를 나누고, 받는 팀이 취소한 이유를 보는 데 쓴다 |
+| 1.19 | 2026-12-30 | "담당 팀"을 "확인 부서"로 바꿈. 책임이 정해진 팀이 아니라 확인을 요청하는 곳이기 때문이다. **팀 동의 전** |

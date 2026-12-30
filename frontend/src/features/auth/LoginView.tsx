@@ -42,7 +42,7 @@ export function LoginView({ pending, error, onLogin, children }: Props) {
         <p className="login-intro">
           클라우드 비용이 갑자기 늘면
           <br />
-          원인을 찾아 담당 팀에 알립니다.
+          원인을 찾아 확인 부서에 알립니다.
         </p>
         <p className="note">
           모의 데이터로 만든 서비스이며 실제 의사결정에 사용할 수 없습니다.

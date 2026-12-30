@@ -408,7 +408,7 @@ main .inbox-reply.delivered .answer > h2 {
   .inbox-reply .answer textarea { min-height: 128px; }
 }
 
-/* 담당 팀 추천 */
+/* 확인 부서 추천 */
 .page-head.two:has(.picks input:enabled) .big {
   margin: 4px 0 0;
   font-size: 24px;

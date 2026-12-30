@@ -135,7 +135,7 @@ def _create(db: Session, result: DetectionResult, grade: Grade, base_date: date)
 def _refresh(
     db: Session, case: Case, result: DetectionResult, grade: Grade | None, base_date: date
 ) -> None:
-    """있던 건의 숫자만 고친다. 담당 팀은 처음 정한 대로 두고, 등급은 내리지 않는다.
+    """있던 건의 숫자만 고친다. 확인 부서는 처음 정한 대로 두고, 등급은 내리지 않는다.
 
     version 은 늘리지 않는다. 화면을 보던 사람이 "이미 처리된 요청서"로 막히지 않게 한다.
     """

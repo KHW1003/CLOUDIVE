@@ -101,7 +101,7 @@ LINES = (
     Line("ml-train", "Compute", "vm-gpu-1", 2, "data", SEOUL_G, "dev"),
     Line("data-lake", "Storage", "object-standard", 3, "", SEOUL_G),
     Line("data-lake", "Compute", "vm-standard-4", 12, "", SEOUL_G),
-    # 같은 프로젝트에 태그가 있는 비용. 담당 팀을 추천할 근거가 된다
+    # 같은 프로젝트에 태그가 있는 비용. 확인 부서를 추천할 근거가 된다
     Line("data-lake", "Database", "db-standard-4", 4, "data", SEOUL_G),
     Line("infra-base", "Compute", "vm-standard-4", 15, "infra"),
     Line("infra-base", "Network", "egress", 3, "infra"),

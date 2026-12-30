@@ -125,7 +125,7 @@ def split_by_team(
 ) -> list[tuple[int | None, Decimal]]:
     """팀마다 늘어난 비용을 큰 것부터 돌려준다. None 은 태그 없는 몫, 값은 (최근 7일, 앞 28일)이다.
 
-    맨 앞이 담당 팀이다. 같으면 팀이 있는 쪽을 앞에 둔다 (RQ-TAG-05, RQ-FLOW-12).
+    맨 앞이 확인 부서다. 같으면 팀이 있는 쪽을 앞에 둔다 (RQ-TAG-05, RQ-FLOW-12).
     """
     shares = [(team, to_increase(recent, past)) for team, (recent, past) in costs.items()]
     return sorted(

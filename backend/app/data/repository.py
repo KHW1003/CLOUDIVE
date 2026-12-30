@@ -43,7 +43,7 @@ def find_last_detection(db: Session) -> DetectionRun | None:
 
 
 def count_found(db: Session, day: date) -> tuple[int, int, int]:
-    """그날 새로 찾은 건, 그 가운데 담당 팀을 모르는 건, 전에 찾았는데 그날 경고가 된 건."""
+    """그날 새로 찾은 건, 그 가운데 확인 부서가 미정인 건, 전에 찾았는데 그날 경고가 된 건."""
     row = db.execute(
         select(
             func.count().filter(Case.found_date == day),

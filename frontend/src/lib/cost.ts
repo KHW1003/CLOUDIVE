@@ -5,7 +5,7 @@ import { NO_TEAM, type Grade } from './codes'
 export type Place = {
   project: string
   service: string
-  /** 담당 팀 이름. 서버가 준 그대로 쓴다. 예: 결제팀. 팀 태그가 없으면 null */
+  /** 확인 부서 이름. 서버가 준 그대로 쓴다. 예: 결제팀. 팀 태그가 없으면 null */
   team: string | null
   /** 서버가 있는 리전 코드. 데이터에 없으면 비워 둔다 */
   regions?: string[]

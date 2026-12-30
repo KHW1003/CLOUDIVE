@@ -30,7 +30,7 @@ class SaveIn(VersionIn):
 
 
 class WriteOut(ApiModel):
-    """담당 팀을 모르면 요청서를 만들지 않고 request_id 가 null 이다."""
+    """확인 부서가 미정이면 요청서를 만들지 않고 request_id 가 null 이다."""
 
     request_id: int | None
     status: CaseStatus

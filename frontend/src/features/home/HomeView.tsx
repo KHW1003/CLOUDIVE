@@ -100,7 +100,7 @@ function Fix({ item }: { item: HomeItem }) {
           <li key={step}>{step}</li>
         ))}
       </ol>
-      <p className="note">유형마다 미리 정한 방법입니다. 담당 팀이 확인한 뒤에 적용합니다.</p>
+      <p className="note">유형마다 미리 정한 방법입니다. 확인 부서의 답을 받은 뒤에 적용합니다.</p>
     </details>
   )
 }
