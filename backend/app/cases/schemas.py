@@ -29,6 +29,8 @@ class CaseFilter:
 
 class CaseItem(ApiModel):
     id: int
+    # 목록에서 바로 부서를 지정할 때 함께 보낸다
+    version: int
     kind: CaseKind
     grade: Grade
     status: CaseStatus

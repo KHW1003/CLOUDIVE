@@ -2,7 +2,7 @@
 
 | 항목 | 내용 |
 |---|---|
-| 문서 버전 | 1.20 |
+| 문서 버전 | 1.21 |
 | 작성일 | 2026-12-23 |
 | 작성 | 해원 |
 | 검토 | 목산, 세환, 채은 |
@@ -430,7 +430,7 @@
 
 | API | 한 줄에 담는 값 |
 |---|---|
-| `GET /api/cases` | `id` `kind` `grade` `status` `project_id` `service` `team` `recent_cost` `increase_amount` `increase_rate`(새 비용이면 `null`) `is_declining` `investigation_status` `found_date` |
+| `GET /api/cases` | `id` `version` `kind` `grade` `status` `project_id` `service` `team` `recent_cost` `increase_amount` `increase_rate`(새 비용이면 `null`) `is_declining` `investigation_status` `found_date` |
 | `GET /api/requests` | `id` `case_id` `status` `project_id` `service` `title` `team` `author` `increase_amount` `delivered_date` `due_date` `is_overdue` `waiting_since`(지금 상태가 된 기준일) `updated_date` |
 | `GET /api/cases/{id}/events` | `id` `event_type` `from_status` `to_status` `actor`(서비스가 한 일이면 `null`) `base_date` `created_at` `reason`. 오래된 것부터 모두 주고 `page`와 `size`는 없다 |
 | `GET /api/notifications` | `id` `kind` `text` `about`(무엇에 대한 알림인지) `base_date` `is_read` `link` |
@@ -616,3 +616,4 @@ frontend/src/
 | 1.18 | 2026-12-30 | 요청서 응답에 `grade`와 `cancel_reason`을 더함(4.5). 화면이 경고와 주의를 나누고, 받는 팀이 취소한 이유를 보는 데 쓴다 |
 | 1.19 | 2026-12-30 | "담당 팀"을 "확인 부서"로 바꿈. 책임이 정해진 팀이 아니라 확인을 요청하는 곳이기 때문이다. **팀 동의 전** |
 | 1.20 | 2026-12-30 | (2.4, 3.4) 처리 불가 회신을 받으면 확인 부서를 다시 지정할 수 있게 함. **팀 동의 전** |
+| 1.21 | 2026-12-30 | 건 목록에 `version`을 더함(4.9). 관리자가 목록에서 바로 확인 부서를 지정할 때 보낸다 |

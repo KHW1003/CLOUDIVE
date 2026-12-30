@@ -625,6 +625,8 @@ export interface components {
         CaseItem: {
             /** Id */
             id: number;
+            /** Version */
+            version: number;
             kind: components["schemas"]["CaseKind"];
             grade: components["schemas"]["Grade"];
             status: components["schemas"]["CaseStatus"];

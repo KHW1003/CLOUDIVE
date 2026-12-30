@@ -233,6 +233,7 @@ export function Letter({
 
 const HISTORY_ACTION: Partial<Record<CaseStatus, string>> = {
   checked: '원인 확인함',
+  team_wait: '확인 부서 지정 요청함',
   drafting: '요청서 씀',
   approval_wait: '승인 요청함',
   delivered: '승인함',

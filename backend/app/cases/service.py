@@ -15,6 +15,7 @@ def read_cases(db: Session, where: CaseFilter, paging: PageParams) -> CasesOut:
         items=[
             CaseItem(
                 id=case.id,
+                version=case.version,
                 kind=case.kind,
                 grade=case.grade,
                 status=case.status,

@@ -1,6 +1,6 @@
 /** 서버가 준 요청서와 이력을 화면의 모양으로 바꾼다. 요청서, 승인함, 받은 요청서가 함께 쓴다 */
 import type { Schema } from '@/api/client'
-import type { CaseStatus, Role } from '@/lib/codes'
+import { NO_TAG, type CaseStatus, type Role } from '@/lib/codes'
 import { dateTime } from '@/lib/format'
 import type { ActionRequest, HistoryItem, People } from './parts'
 import type { RequestVersion } from './RequestForm'
@@ -28,7 +28,11 @@ export function toRequest(data: RequestData): ActionRequest {
     byAi: versions[0]?.written_by === 'ai',
     dueDays: data.due_days,
     dueDate: data.due_date,
-    others: data.other_shares?.map((share) => ({ team: share.team, amount: share.increase_amount })),
+    // 확인 부서를 정한 뒤에도 태그 없는 몫은 남는다
+    others: data.other_shares?.map((share) => ({
+      team: share.team ?? NO_TAG,
+      amount: share.increase_amount,
+    })),
   }
 }
 
@@ -60,7 +64,7 @@ const BACK_TO_DRAFT: Partial<Record<CaseStatus, string>> = {
 }
 
 export const toHistory = (events: Schema['EventOut'][]): HistoryItem[] =>
-  events.flatMap(({ from_status, to_status, actor, base_date, reason }) =>
+  events.flatMap(({ event_type, from_status, to_status, actor, base_date, reason }) =>
     to_status === null
       ? []
       : [
@@ -70,7 +74,11 @@ export const toHistory = (events: Schema['EventOut'][]): HistoryItem[] =>
             date: base_date,
             note: reason ?? '',
             action:
-              to_status === 'drafting' && from_status ? BACK_TO_DRAFT[from_status] : undefined,
+              event_type === 'team_set'
+                ? '확인 부서 지정함'
+                : to_status === 'drafting' && from_status
+                  ? BACK_TO_DRAFT[from_status]
+                  : undefined,
           },
         ],
   )
