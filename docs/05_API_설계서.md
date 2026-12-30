@@ -2,7 +2,7 @@
 
 | 항목 | 내용 |
 |---|---|
-| 문서 버전 | 1.14 |
+| 문서 버전 | 1.16 |
 | 작성일 | 2026-12-23 |
 | 작성 | 해원 |
 | 검토 | 목산, 세환, 채은 |
@@ -444,7 +444,7 @@
 |---|---|
 | `GET /api/tags/compliance` | `by_cost` `by_line` `projects`(`project_id`, 빠진 태그 `missing`(`team` `env`), 최근 28일의 태그 없는 비용 `recent_cost`). 28일에 기록이 없으면 비율은 `null`. 환불 때문에 벗어나도 `by_cost`는 0과 1 사이로 막는다 |
 | `GET /api/cases/{id}/tag-suggestions` | `team` `confidence` `reason`. `reason`은 AI가 아니라 코드가 만든 한 문장이고, 첫째 추천에만 있다 |
-| `GET /api/reports/{month}` | `months`(고를 수 있는 달, 새로운 것부터) `made_on` `daily`(그달의 하루 비용) `teams`(`cost`, 지난달 `previous`) `tag_by_cost` `summary`(`text`, `made_at`) |
+| `GET /api/reports/{month}` | `months`(고를 수 있는 달, 새로운 것부터) `made_on` `a_from` `a_to`(보고서의 기간) `b_from` `b_to`(견주는 기간) `daily`(그달의 하루 비용) `teams` `services`(`cost`, 지난달 `previous`) `tag_by_cost` `summary`(`text`, `made_at`. 2단계 전에는 `null`). 이번 달은 기준일까지이고 지난달도 같은 날까지만 견준다. 지난달 1일부터의 기록이 없으면 `b_from` `b_to` `previous`가 `null`이다. 기록이 없는 달은 404 |
 | `POST /api/settings/preview` | `{"current": {"warning": 2, "caution": 3}, "next": {"warning": 1, "caution": 4}}` |
 
 ### 4.11 `GET /api/data/status`
@@ -607,4 +607,5 @@ frontend/src/
 | 1.12 | 2026-12-29 | 홈의 브리핑에 `cause_code` 추가(4.2). 해결 방법을 고르는 데 쓴다. **팀 동의 전** |
 | 1.13 | 2026-12-29 | 데이터 관리에 그날 경고로 올라간 건 `raised`를 더함(4.11). 준수율 `by_cost`를 0과 1 사이로 막음(4.10) |
 | 1.14 | 2026-12-30 | 다음 날과 되돌리기를 만들면서 정한 것을 적음: 기준일이 그새 바뀌었을 때와 제공 데이터에서 되돌릴 때의 문구, 응답의 두 건수가 세는 것(3.6, 4.7). 스스로 저장하는 함수에 `run_next_day`를 더함(5.1) |
-| 1.15 | 2026-12-30 | 요청서 목록에 `title` `author` `increase_amount` `waiting_since`를 더하고, 이력의 응답을 적음(4.9). 승인함에 증가액, 쓴 사람, 기다린 날을 보여 주기 위해서다 |
+| 1.15 | 2026-12-30 | 월간 보고서(4.10)에 기간(`a_from` ~ `b_to`)과 서비스별 비용 `services`를 더하고, 이번 달을 견주는 방법을 적음 |
+| 1.16 | 2026-12-30 | 요청서 목록에 `title` `author` `increase_amount` `waiting_since`를 더하고, 이력의 응답을 적음(4.9). 승인함에 증가액, 쓴 사람, 기다린 날을 보여 주기 위해서다 |

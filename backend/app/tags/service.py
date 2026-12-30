@@ -1,7 +1,7 @@
 """태그 현황 (담당 목산). F-10-01"""
 
 from collections import defaultdict
-from datetime import timedelta
+from datetime import date, timedelta
 from decimal import Decimal
 
 from sqlalchemy.orm import Session
@@ -33,10 +33,7 @@ def read_compliance(db: Session) -> ComplianceOut:
             name for name, is_missing in (("team", no_team), ("env", no_env)) if is_missing
         }
     return ComplianceOut(
-        # 환불이 한쪽에 몰리면 0~100%를 벗어난다
-        by_cost=min(max(tagged_cost / total_cost, Decimal(0)), Decimal(1))
-        if total_cost > 0
-        else None,
+        by_cost=_cost_rate(tagged_cost, total_cost),
         by_line=tagged_lines / total_lines if total_lines > 0 else None,
         projects=[
             UntaggedProject(
@@ -47,3 +44,15 @@ def read_compliance(db: Session) -> ComplianceOut:
             for project_id, cost in sorted(costs.items(), key=lambda item: (-item[1], item[0]))
         ],
     )
+
+
+def read_tagged_rate(db: Session, start: date, end: date) -> Decimal | None:
+    """그 기간의 비용 가운데 팀과 환경 태그가 모두 있는 몫. 월간 보고서가 쓴다."""
+    rows = repository.find_tagged_costs(db, start, end)
+    tagged = sum((row[3] for row in rows if not (row[1] or row[2])), Decimal(0))
+    return _cost_rate(tagged, sum((row[3] for row in rows), Decimal(0)))
+
+
+def _cost_rate(tagged: Decimal, total: Decimal) -> Decimal | None:
+    """환불이 한쪽에 몰려도 0~100%를 벗어나지 않게 한다."""
+    return min(max(tagged / total, Decimal(0)), Decimal(1)) if total > 0 else None
