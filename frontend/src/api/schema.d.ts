@@ -112,6 +112,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/home": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Home
+         * @description 역할에 맞는 할 일과 먼저 볼 비용. 받는 팀에게는 우리 팀의 최근 7일 비용.
+         */
+        get: operations["read_home_api_home_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/cases": {
         parameters: {
             query?: never;
@@ -738,6 +758,35 @@ export interface components {
             /** Llm Enabled */
             llm_enabled: boolean;
         };
+        /** BriefingItem */
+        BriefingItem: {
+            /** Rank No */
+            rank_no: number;
+            /** Case Id */
+            case_id: number;
+            kind: components["schemas"]["CaseKind"];
+            /** Project Id */
+            project_id: string;
+            /** Service */
+            service: string;
+            grade: components["schemas"]["Grade"];
+            team: components["schemas"]["NamedRef"] | null;
+            status: components["schemas"]["CaseStatus"];
+            /** Recent Cost */
+            recent_cost: number;
+            /** Baseline Cost */
+            baseline_cost: number | null;
+            /** Increase Amount */
+            increase_amount: number;
+            /** Increase Rate */
+            increase_rate: number | null;
+            /** Daily */
+            daily: number[];
+            /** Cause Code */
+            cause_code: ("usage_up" | "new_resource" | "pricier_sku" | "idle" | "moved") | null;
+            /** Reason */
+            reason: string | null;
+        };
         /**
          * CaseCriteria
          * @description 이 건의 등급에 적용한 기준. 탐지할 때의 설정이다.
@@ -1107,6 +1156,26 @@ export interface components {
             server: string;
             /** Database */
             database: string;
+        };
+        /** HomeOut */
+        HomeOut: {
+            /** Todos */
+            todos: components["schemas"]["HomeTodo"][];
+            /** Briefing */
+            briefing: components["schemas"]["BriefingItem"][] | null;
+            team_cost: components["schemas"]["TeamCost"] | null;
+        };
+        /** HomeTodo */
+        HomeTodo: {
+            /**
+             * Code
+             * @enum {string}
+             */
+            code: "unopened_warning" | "rejected" | "edited" | "replied" | "overdue" | "approval_wait" | "new_request" | "in_progress" | "team_wait" | "detection_failed";
+            /** Count */
+            count: number;
+            /** Link */
+            link: string;
         };
         /**
          * InvestigationOut
@@ -1537,12 +1606,47 @@ export interface components {
              */
             made_at: string;
         };
+        /** TeamCost */
+        TeamCost: {
+            /** Recent Cost */
+            recent_cost: number;
+            /** Baseline Cost */
+            baseline_cost: number | null;
+            /** Increase Rate */
+            increase_rate: number | null;
+            /** Daily */
+            daily: components["schemas"]["TeamDay"][];
+            /** Services */
+            services: components["schemas"]["TeamPlace"][];
+        };
+        /** TeamDay */
+        TeamDay: {
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Cost */
+            cost: number;
+        };
         /** TeamIn */
         TeamIn: {
             /** Version */
             version: number;
             /** Team Id */
             team_id?: number | null;
+        };
+        /** TeamPlace */
+        TeamPlace: {
+            /** Project Id */
+            project_id: string;
+            /** Service */
+            service: string;
+            /** Recent Cost */
+            recent_cost: number;
+            /** Increase Rate */
+            increase_rate: number | null;
+            grade: components["schemas"]["Grade"] | null;
         };
         /** TeamSetOut */
         TeamSetOut: {
@@ -1839,6 +1943,44 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Default Response */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    read_home_api_home_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HomeOut"];
+                };
             };
             /** @description Unprocessable Entity */
             422: {

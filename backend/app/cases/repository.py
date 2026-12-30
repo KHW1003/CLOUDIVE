@@ -7,10 +7,12 @@ from sqlalchemy.orm import Session, joinedload
 from app.ai.models import Investigation
 from app.cases.models import Case
 from app.cases.schemas import CaseFilter
-from app.common.codes import CaseKind, Grade, RunStatus
+from app.common.codes import CaseKind, CaseStatus, Grade, RunStatus
 from app.costs.models import CostDaily
 from app.detection.models import DetectionResult, DetectionRun
 from app.detection.repository import FINISHED
+from app.requests.models import Request
+from app.requests.repository import WAITING_REPLY
 
 
 def find_cases(
@@ -52,6 +54,35 @@ def count_open(db: Session) -> Sequence[Row]:
         # 경고, 주의, 안 쓰는 곳 순서로 그린다
         .order_by(Case.grade.desc(), Case.kind.desc(), Case.status)
     ).all()
+
+
+def count_unopened_warnings(db: Session) -> tuple[int, int]:
+    """작성자가 아직 열지 않은 경고의 수와, 그 가운데 "확인 전"인 수 (RQ-ALERT-07)."""
+    row = db.execute(
+        select(func.count(), func.count().filter(Case.status == CaseStatus.NEW)).where(
+            Case.grade == Grade.WARNING,
+            Case.warning_opened_at.is_(None),
+            Case.status.not_in(FINISHED),
+        )
+    ).one()
+    return row[0], row[1]
+
+
+def count_waiting_reply(db: Session, base_date: date, team_id: int | None = None) -> Row:
+    """회신을 기다리는 요청서의 수. 기한 당일은 아직 지난 것이 아니다."""
+    query = (
+        select(
+            func.count().filter(Case.status == CaseStatus.DELIVERED).label("delivered"),
+            func.count().filter(Case.status == CaseStatus.IN_PROGRESS).label("in_progress"),
+            func.count().filter(Request.due_date < base_date).label("overdue"),
+        )
+        .select_from(Request)
+        .join(Case, Case.id == Request.case_id)
+        .where(Request.ended_status.is_(None), Case.status.in_(WAITING_REPLY))
+    )
+    if team_id is not None:
+        query = query.where(Request.team_id == team_id)
+    return db.execute(query).one()
 
 
 def lock_case(db: Session, case_id: int) -> Case | None:

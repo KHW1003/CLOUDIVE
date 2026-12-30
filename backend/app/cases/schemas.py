@@ -132,3 +132,69 @@ class CaseOut(ApiModel):
     investigation: InvestigationOut
     current_request_id: int | None
     allowed_actions: list[str]
+
+
+class HomeTodo(ApiModel):
+    code: Literal[
+        "unopened_warning",
+        "rejected",
+        "edited",
+        "replied",
+        "overdue",
+        "approval_wait",
+        "new_request",
+        "in_progress",
+        "team_wait",
+        "detection_failed",
+    ]
+    count: int
+    link: str
+
+
+class BriefingItem(ApiModel):
+    rank_no: int
+    case_id: int
+    # 안 쓰는 곳과 새로 생긴 비용은 둘 다 증가율이 없어 종류로 나눈다
+    kind: CaseKind
+    project_id: str
+    service: str
+    grade: Grade
+    team: NamedRef | None
+    status: CaseStatus
+    recent_cost: CostNumber
+    baseline_cost: CostNumber | None
+    increase_amount: CostNumber
+    increase_rate: RateNumber | None
+    # 이 건의 숫자를 마지막으로 고친 날까지 14일의 하루 비용. 안 쓰는 곳은 비어 있다
+    daily: list[CostNumber]
+    cause_code: Literal["usage_up", "new_resource", "pricier_sku", "idle", "moved"] | None
+    reason: str | None
+
+
+class TeamDay(ApiModel):
+    date: date
+    cost: CostNumber
+
+
+class TeamPlace(ApiModel):
+    project_id: str
+    service: str
+    recent_cost: CostNumber
+    increase_rate: RateNumber | None
+    grade: Grade | None
+
+
+class TeamCost(ApiModel):
+    recent_cost: CostNumber
+    # 견줄 지난 비용이 없으면 증가율이, 기록이 35일보다 짧으면 둘 다 null
+    baseline_cost: CostNumber | None
+    increase_rate: RateNumber | None
+    daily: list[TeamDay]
+    services: list[TeamPlace]
+
+
+class HomeOut(ApiModel):
+    todos: list[HomeTodo]
+    # 받는 팀에게는 briefing 이, 다른 역할에게는 team_cost 가 null 이다
+    briefing: list[BriefingItem] | None
+    team_cost: TeamCost | None
