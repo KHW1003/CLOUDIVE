@@ -5,7 +5,7 @@ from typing import Literal
 
 from pydantic import Field
 
-from app.common.codes import CaseStatus
+from app.common.codes import CaseStatus, EventType
 from app.common.schemas import ApiModel, CostNumber, NamedRef, RateNumber
 
 
@@ -13,6 +13,12 @@ class VersionIn(ApiModel):
     """화면이 보고 있던 version. 그사이 바뀌었으면 이미 처리된 것으로 본다."""
 
     version: int
+
+
+class ActionIn(VersionIn):
+    """이유나 한 일은 reason 에 담는다. 꼭 있어야 하는지는 rules.py 가 정한다."""
+
+    reason: str | None = Field(default=None, max_length=2000)
 
 
 class SaveIn(VersionIn):
@@ -81,3 +87,37 @@ class RequestOut(ApiModel):
     versions: list[RequestVersionOut]
     number_warnings: list[str]
     allowed_actions: list[str]
+
+
+class RequestRowOut(ApiModel):
+    id: int
+    case_id: int
+    status: CaseStatus
+    title: str
+    project_id: str
+    service: str
+    team: NamedRef
+    author: NamedRef
+    increase_amount: CostNumber
+    delivered_date: date | None
+    due_date: date | None
+    is_overdue: bool
+    # 지금 상태가 된 기준일. 승인함에서 며칠째 기다리는지 센다
+    waiting_since: date | None
+    updated_date: date
+
+
+class EventOut(ApiModel):
+    id: int
+    event_type: EventType
+    from_status: CaseStatus | None
+    to_status: CaseStatus | None
+    actor: NamedRef | None
+    base_date: date
+    created_at: datetime
+    reason: str | None
+
+
+class EventsOut(ApiModel):
+    items: list[EventOut]
+    total: int

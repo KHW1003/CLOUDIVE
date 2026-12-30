@@ -429,7 +429,8 @@
 | API | 한 줄에 담는 값 |
 |---|---|
 | `GET /api/cases` | `id` `kind` `grade` `status` `project_id` `service` `team` `recent_cost` `increase_amount` `increase_rate`(새 비용이면 `null`) `is_declining` `investigation_status` `found_date` |
-| `GET /api/requests` | `id` `case_id` `status` `project_id` `service` `team` `delivered_date` `due_date` `is_overdue` `updated_date` |
+| `GET /api/requests` | `id` `case_id` `status` `project_id` `service` `title` `team` `author` `increase_amount` `delivered_date` `due_date` `is_overdue` `waiting_since`(지금 상태가 된 기준일) `updated_date` |
+| `GET /api/cases/{id}/events` | `id` `event_type` `from_status` `to_status` `actor`(서비스가 한 일이면 `null`) `base_date` `created_at` `reason`. 오래된 것부터 모두 주고 `page`와 `size`는 없다 |
 | `GET /api/notifications` | `id` `kind` `text` `about`(무엇에 대한 알림인지) `base_date` `is_read` `link` |
 | `GET /api/llm-calls` | `id` `called_at` `purpose` `model` `prompt_version` `seconds` `ok` `tokens` `cost` |
 | `GET /api/llm-usage` | `date` `calls` `failed` `tokens` `cost` (날짜마다 한 줄, 최근 14일) |
@@ -606,3 +607,4 @@ frontend/src/
 | 1.12 | 2026-12-29 | 홈의 브리핑에 `cause_code` 추가(4.2). 해결 방법을 고르는 데 쓴다. **팀 동의 전** |
 | 1.13 | 2026-12-29 | 데이터 관리에 그날 경고로 올라간 건 `raised`를 더함(4.11). 준수율 `by_cost`를 0과 1 사이로 막음(4.10) |
 | 1.14 | 2026-12-30 | 다음 날과 되돌리기를 만들면서 정한 것을 적음: 기준일이 그새 바뀌었을 때와 제공 데이터에서 되돌릴 때의 문구, 응답의 두 건수가 세는 것(3.6, 4.7). 스스로 저장하는 함수에 `run_next_day`를 더함(5.1) |
+| 1.15 | 2026-12-30 | 요청서 목록에 `title` `author` `increase_amount` `waiting_since`를 더하고, 이력의 응답을 적음(4.9). 승인함에 증가액, 쓴 사람, 기다린 날을 보여 주기 위해서다 |

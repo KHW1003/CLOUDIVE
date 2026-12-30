@@ -1,5 +1,6 @@
 """요청서와 상태 (담당 채은)."""
 
+from collections.abc import Collection
 from datetime import date, timedelta
 from decimal import Decimal
 
@@ -11,7 +12,7 @@ from app.cases.models import Case
 from app.clock.service import get_base_date
 from app.common.codes import CaseKind, CaseStatus, EventType, NoticeKind, Role
 from app.common.errors import ApiError, FieldProblem
-from app.common.schemas import NamedRef
+from app.common.schemas import NamedRef, Page, PageParams
 from app.detection.models import DetectionResult
 from app.notices.service import notify
 from app.requests import repository
@@ -19,8 +20,11 @@ from app.requests.models import CaseEvent, Request, RequestVersion
 from app.requests.numbers import find_unknown
 from app.requests.rules import MOVES, allowed_actions
 from app.requests.schemas import (
+    EventOut,
+    EventsOut,
     NumbersOut,
     RequestOut,
+    RequestRowOut,
     RequestVersionOut,
     SaveIn,
     ShareOut,
@@ -29,7 +33,6 @@ from app.requests.schemas import (
 from app.settings.service import get_settings
 
 WINDOW_DAYS = 7
-WAITING_REPLY = (CaseStatus.DELIVERED, CaseStatus.IN_PROGRESS)
 
 
 def change_status(
@@ -68,9 +71,8 @@ def change_status(
     if action == "cancel" and request and request.author_id != actor.id:
         raise ApiError("forbidden", "직접 쓴 요청서만 취소할 수 있습니다.")
     if move.needs_reason and not (reason and reason.strip()):
-        raise ApiError(
-            "invalid_input", fields=[FieldProblem(field="reason", message="꼭 입력해야 합니다.")]
-        )
+        text = "한 일을 써 주십시오." if action == "complete" else "이유를 써 주십시오."
+        raise ApiError("invalid_input", text, [FieldProblem(field="reason", message=text)])
 
     before, after, notice = case.status, move.moves[case.status], move.notice
     if action == "write_request" and case.team_id is None:
@@ -214,10 +216,96 @@ def submit_request(db: Session, request: Request, user: User, version: int) -> N
     change_status(db, case_id=request.case_id, action="submit", actor=user, version=version)
 
 
+def act_on_request(
+    db: Session, request: Request, user: User, action: str, version: int, reason: str | None = None
+) -> None:
+    """버튼 하나로 끝나는 일. 상태는 change_status 가 바꾸고, 여기서는 요청서의 칸만 채운다."""
+    change_status(
+        db, case_id=request.case_id, action=action, actor=user, version=version, reason=reason
+    )
+    if action == "approve":
+        # 승인하면 바로 전달한다. 기한은 전달한 기준일부터 센다 (RQ-FLOW-05, 10)
+        request.approver_id = user.id
+        request.delivered_date = get_base_date(db)
+        request.due_date = request.delivered_date + timedelta(days=request.due_days)
+    elif action in ("complete", "unable"):
+        request.reply_note = reason
+        request.replied_by = user.id
+    db.flush()
+
+
+def list_requests(
+    db: Session,
+    user: User,
+    paging: PageParams,
+    statuses: Collection[CaseStatus],
+    sort: repository.Sort,
+) -> Page[RequestRowOut]:
+    """받는 팀은 조건과 상관없이 자기 팀에 전달된 것만 나온다."""
+    base_date = get_base_date(db)
+    rows, total = repository.find_page(
+        db,
+        statuses=statuses,
+        receiver_team_id=user.team_id,
+        only_received=user.role == Role.RECEIVER,
+        sort=sort,
+        offset=paging.offset,
+        limit=paging.size,
+    )
+    items = [
+        RequestRowOut(
+            id=request.id,
+            case_id=case.id,
+            status=CaseStatus(case.status),
+            title=request.title,
+            project_id=case.project_id,
+            service=case.service,
+            team=NamedRef.model_validate(team),
+            author=NamedRef.model_validate(author),
+            increase_amount=request.increase_amount,
+            delivered_date=request.delivered_date,
+            due_date=request.due_date,
+            is_overdue=_is_overdue(request, case.status, base_date),
+            waiting_since=waiting_since,
+            updated_date=updated_date,
+        )
+        for request, case, team, author, updated_date, waiting_since in rows
+    ]
+    return Page(items=items, total=total, page=paging.page, size=paging.size)
+
+
+def list_events(db: Session, case_id: int) -> EventsOut:
+    """누가 언제 무엇을 했는지 시간 순서로 (F-05-06)."""
+    if db.get(Case, case_id) is None:
+        raise ApiError("not_found")
+    items = [
+        EventOut(
+            id=event.id,
+            event_type=event.event_type,
+            from_status=event.from_status,
+            to_status=event.to_status,
+            actor=NamedRef.model_validate(actor) if actor else None,
+            base_date=event.base_date,
+            created_at=event.created_at,
+            reason=event.reason,
+        )
+        for event, actor in repository.find_events(db, case_id)
+    ]
+    return EventsOut(items=items, total=len(items))
+
+
+def _is_overdue(request: Request, status: str, base_date: date) -> bool:
+    """기한 당일은 아직 지난 것이 아니다."""
+    return (
+        status in repository.WAITING_REPLY
+        and request.due_date is not None
+        and request.due_date < base_date
+    )
+
+
 def read_request(db: Session, request: Request, user: User) -> RequestOut:
     case = db.get_one(Case, request.case_id)
     status = CaseStatus(request.ended_status or case.status)
-    base_date = get_base_date(db)
     author = db.get_one(User, request.author_id)
     approver = db.get_one(User, request.approver_id) if request.approver_id else None
     versions = [
@@ -264,9 +352,7 @@ def read_request(db: Session, request: Request, user: User) -> RequestOut:
         due_days=request.due_days,
         delivered_date=request.delivered_date,
         due_date=request.due_date,
-        is_overdue=status in WAITING_REPLY
-        and request.due_date is not None
-        and request.due_date < base_date,
+        is_overdue=_is_overdue(request, status, get_base_date(db)),
         waiting_since=waiting.base_date if waiting else None,
         reject_reason=rejected.reason if rejected else None,
         reply_note=request.reply_note,
