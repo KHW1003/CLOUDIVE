@@ -1,9 +1,9 @@
 import { QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { createMemoryRouter, Link, Outlet } from 'react-router'
 import { RouterProvider } from 'react-router/dom'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { CASE_STATUS } from '@/lib/codes'
+import { CASE_STATUS, NO_TEAM } from '@/lib/codes'
 
 const server = vi.hoisted(() => {
   const state = { calls: [] as string[], total: 1, items: [] as object[], counts: [] as object[], failed: false, gate: null as Promise<void> | null }
@@ -66,7 +66,10 @@ beforeEach(() => {
     ],
   })
 })
-afterEach(cleanup)
+afterEach(() => {
+  vi.useRealTimers()
+  cleanup()
+})
 
 it('끝나지 않은 건의 수와 차례, 목록을 보여 주고 누르면 상세로 간다', async () => {
   server.items = [
@@ -81,7 +84,7 @@ it('끝나지 않은 건의 수와 차례, 목록을 보여 주고 누르면 상
   shown.getByText('내 차례')
   shown.getByText('새 비용')
   shown.getByText('7.6% 감소')
-  shown.getByText('담당 팀 모름')
+  shown.getByText(NO_TEAM)
   shown.getByText('관리자 차례')
   screen.getByText('이 가운데 1건이 경고입니다.')
   const turns = screen.getAllByRole('listitem').map((item) => item.textContent)
@@ -175,11 +178,16 @@ it('찾는 글자는 다 친 뒤에 한 번만 부르고, 치는 동안 고른 �
   const address = open()
   await table()
   const search = screen.getByRole<HTMLInputElement>('searchbox')
+  // 느린 컴퓨터에서도 같게, 시계를 멈추고 0.3초가 되기 직전마다 한 글자씩 친다
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
   for (const value of ['p', 'pa', 'pay']) {
     fireEvent.change(search, { target: { value } })
-    await new Promise((done) => setTimeout(done, 50))
+    act(() => void vi.advanceTimersByTime(299))
   }
   expect(search.value).toBe('pay')
+  expect(address()).toBe('')
+  act(() => void vi.advanceTimersByTime(1))
+  vi.useRealTimers()
   await waitFor(() => expect(address()).toBe('?q=pay'))
   expect(server.calls).toEqual(['?page=1', '?q=pay&page=1'])
   // 옮긴 뒤에는 주소를 다시 바꾸지 않는다
