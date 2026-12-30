@@ -55,6 +55,7 @@ export function useRefresh() {
 type Action =
   | 'withdraw'
   | 'revise'
+  | 'agree'
   | 'cancel'
   | 'close'
   | 'reassign'
@@ -114,6 +115,24 @@ export function useWrite(request: RequestData) {
     onSuccess: (data, { submit }) => {
       refresh(data)
       showToast(submit ? '승인자에게 알렸습니다.' : '저장했습니다.')
+    },
+  })
+}
+
+/** 승인자가 요청할 일의 문장을 고쳐 작성자에게 보낸다 (F-07-04) */
+export function useEdit(request: RequestData) {
+  const refresh = useRefresh()
+  return useMutation({
+    mutationFn: (task: string) =>
+      take(
+        api.POST('/api/requests/{request_id}/approver-edit', {
+          ...target(request.id),
+          body: { version: request.version, action_text: task },
+        }),
+      ),
+    onSuccess: (data) => {
+      refresh(data)
+      showToast('작성자에게 확인을 부탁했습니다.')
     },
   })
 }

@@ -51,7 +51,7 @@ def test_actions_that_need_reason() -> None:
     ("status", "role", "actions"),
     [
         ("drafting", "writer", ["save", "submit", "dismiss"]),
-        ("approval_wait", "approver", ["approve", "reject"]),
+        ("approval_wait", "approver", ["approve", "reject", "approver_edit"]),
         ("delivered", "receiver", ["start", "unable"]),
         ("drafting", "approver", []),
         ("closed", "writer", []),

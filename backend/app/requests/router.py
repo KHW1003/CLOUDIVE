@@ -1,4 +1,4 @@
-"""요청서 API (담당 채은). 남은 것: 승인자가 문구 고치기와 동의 (2단계)"""
+"""요청서 API (담당 채은)"""
 
 from typing import Annotated
 
@@ -14,6 +14,7 @@ from app.requests import service
 from app.requests.repository import Sort
 from app.requests.schemas import (
     ActionIn,
+    EditIn,
     EventsOut,
     RequestOut,
     RequestRowOut,
@@ -103,6 +104,12 @@ def revise_request(request_id: int, body: ActionIn, user: Writer, db: DbSession)
     return act(db, request_id, user, "revise", body)
 
 
+@router.post("/requests/{request_id}/agree")
+def agree_request(request_id: int, body: ActionIn, user: Writer, db: DbSession) -> RequestOut:
+    """승인자가 고친 글에 동의해 다시 승인을 기다린다 (F-06-06)"""
+    return act(db, request_id, user, "agree", body)
+
+
 @router.post("/requests/{request_id}/cancel")
 def cancel_request(request_id: int, body: ActionIn, user: Writer, db: DbSession) -> RequestOut:
     """전달한 요청서를 이유를 적어 취소한다. 쓴 사람만 (F-06-08)"""
@@ -131,6 +138,15 @@ def approve_request(request_id: int, body: ActionIn, user: Approver, db: DbSessi
 def reject_request(request_id: int, body: ActionIn, user: Approver, db: DbSession) -> RequestOut:
     """이유를 적어 돌려보낸다 (F-07-03)"""
     return act(db, request_id, user, "reject", body)
+
+
+@router.post("/requests/{request_id}/approver-edit")
+def edit_request(request_id: int, body: EditIn, user: Approver, db: DbSession) -> RequestOut:
+    """문장을 고쳐 작성자에게 확인을 부탁한다 (F-07-04)"""
+    request = service.find_open_request(db, request_id, user)
+    service.edit_request(db, request, user, body)
+    db.commit()
+    return service.read_request(db, request, user)
 
 
 @router.post("/requests/{request_id}/start")

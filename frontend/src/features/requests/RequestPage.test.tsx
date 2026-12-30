@@ -230,3 +230,35 @@ it('회신 기한을 바꿔도 확인한 실제 이유가 남는다', async () =
   await waitFor(() => expect(server.sent).toHaveLength(1))
   expect(server.sent[0]!.body).toMatchObject({ actual_reason: '행사 준비입니다.', due_days: 5 })
 })
+
+const edited = (before: string, after: string): Partial<RequestData> => ({
+  status: 'author_check', allowed_actions: ['agree', 'revise', 'dismiss'],
+  versions: [version('늘었습니다.', before), { ...version('늘었습니다.', after, 2), written_by: 'approver', user_name: '박승인' }],
+})
+const changed = () => [...document.querySelectorAll('.letter u')].map((text) => text.textContent)
+
+it('승인자가 고친 곳을 고치기 전과 견주어 보고 동의한다', async () => {
+  server.answers = { agree: { version: 6, status: 'approval_wait', allowed_actions: ['withdraw'] } }
+  await open(edited('확인해 주십시오. 기다립니다.', '밤에도 필요합니까. 기다립니다.'))
+  screen.getByText('고치기 전')
+  // 달라진 문장에만 줄이 그어지고, 짧은 글에는 펼치는 버튼이 없다
+  expect(changed()).toEqual(['밤에도 필요합니까.', '확인해 주십시오.'])
+  expect(buttons()).not.toContain('모두 보기')
+  expect(buttons()).toEqual(expect.arrayContaining(['다시 고칩니다', '동의합니다']))
+  press('동의합니다')
+  await screen.findByText('승인을 기다리고 있습니다.')
+  expect(server.sent[0]).toEqual({ path: '/api/requests/31/agree', body: { version: 5, reason: null } })
+  expect(screen.queryByText('고치기 전')).toBeNull()
+})
+
+it('고치기 전 글이 길면 바뀐 문장부터 줄여 보여 주고, 누르면 모두 보여 준다', async () => {
+  const height = vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(200)
+  await open(edited('앞 문장입니다. 확인해 주십시오.', '앞 문장입니다. 밤에도 필요합니까.'))
+  const line = () => document.querySelector('.before-edit')!.textContent
+  expect(line()).toBe('고치기 전 … 확인해 주십시오.')
+  press('모두 보기')
+  expect(line()).toBe('고치기 전 앞 문장입니다. 확인해 주십시오.')
+  press('줄여 보기')
+  expect(line()).toContain('…')
+  height.mockRestore()
+})

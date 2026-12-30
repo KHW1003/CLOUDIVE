@@ -180,3 +180,26 @@ it('시작하기 전에도 이유를 적어 처리 불가로 회신할 수 있�
   ])
   screen.getByLabelText('보낸 회신')
 })
+
+it('문장을 고쳐 보내면 작성자가 동의할 때까지 승인 버튼을 끈다', async () => {
+  server.request = { ...BASE, allowed_actions: ['approve', 'reject', 'approver_edit'] }
+  const edited = '밤에도 켜 두어야 하는지 확인해 주십시오.'
+  server.after = {
+    status: 'author_check', version: 6, allowed_actions: [],
+    versions: [...BASE.versions, { ...BASE.versions[0]!, version_no: 2, written_by: 'approver', user_name: '박승인', action_text: edited }],
+  }
+  await open('/approvals?id=31')
+  press('문구 고치기')
+  // 요청할 일 말고는 고칠 수 있는 칸이 없다
+  expect(screen.getAllByRole('textbox')).toHaveLength(1)
+  press('작성자에게 보내기')
+  expect(server.sent).toEqual([])
+  write(edited)
+  press('작성자에게 보내기')
+  await screen.findByText('김작성 님이 고친 문구에 동의하면 승인할 수 있습니다.')
+  expect(server.sent).toEqual([
+    { path: '/api/requests/31/approver-edit', body: { version: 5, action_text: edited } },
+  ])
+  expect(screen.getByRole<HTMLButtonElement>('button', { name: '승인하기' }).disabled).toBe(true)
+  screen.getByText(edited)
+})
