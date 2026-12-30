@@ -12,10 +12,11 @@ from sqlalchemy.orm import Session
 from app.auth.models import Team, User
 from app.auth.service import hasher
 from app.clock.models import AppState
-from app.clock.service import run_next_day
+from app.clock.next_day import finish_next_day, run_next_day
 from app.common.codes import DataKind, Role
 from app.common.config import Config, get_config
 from app.common.db import get_engine
+from app.common.errors import ApiError
 from app.data.service import load_data, make_sample
 from app.detection.service import backfill
 
@@ -62,6 +63,17 @@ def seed_dev(db: Session) -> None:
         )
 
 
+def next_day(db: Session) -> None:
+    """서버의 예약 실행이 매일 부른다. 알림은 설정한 알림 시각부터 보인다 (F-20-04)."""
+    try:
+        result = run_next_day(db, is_auto=True)
+    except ApiError as error:
+        raise SystemExit(error.detail) from None
+    db.commit()
+    print(f"새 경고 {result.new_warnings}건, 새 주의 {result.new_cautions}건")
+    finish_next_day(result.base_date)
+
+
 def export_openapi(path: Path) -> None:
     """화면의 타입을 만드는 데 쓰는 파일을 저장한다."""
     from app.main import create_app
@@ -73,7 +85,7 @@ def export_openapi(path: Path) -> None:
 DB_COMMANDS = {
     "seed-dev": seed_dev,
     "load": load_data,
-    "next-day": run_next_day,
+    "next-day": next_day,
     "backfill": backfill,
 }
 

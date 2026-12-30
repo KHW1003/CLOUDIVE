@@ -65,6 +65,21 @@ def detect(db: Session, base_date: date, kind: str = "daily") -> int:
     return run.id
 
 
+def add_failed_run(db: Session, base_date: date, reason: str) -> None:
+    """되돌린 탐지가 실패했다는 기록. reason 에는 오류의 종류만 넣는다."""
+    db.add(
+        DetectionRun(
+            base_date=base_date,
+            kind="daily",
+            status=RunStatus.FAILED,
+            model_name=stat.NAME,
+            settings_id=get_settings(db).id,
+            error_message=reason,
+            finished_at=datetime.now(UTC),
+        )
+    )
+
+
 def update_cases(db: Session, run_id: int) -> None:
     """탐지 결과로 건을 만들거나 숫자를 새로 고친다 (F-20-03)."""
     base_date = db.get_one(DetectionRun, run_id).base_date

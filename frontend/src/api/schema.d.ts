@@ -112,6 +112,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/base-date/next": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Move Next Day
+         * @description 다음 날로 넘기고 탐지한다. 실패한 탐지의 "다시 실행"도 이것을 부른다 (F-11-02, F-11-04).
+         */
+        post: operations["move_next_day_api_base_date_next_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/base-date/reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reset To Start
+         * @description 건, 요청서, 알림과 시작일부터의 탐지 결과, 월간 요약을 지운다 (F-11-03).
+         */
+        post: operations["reset_to_start_api_base_date_reset_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/costs/daily": {
         parameters: {
             query?: never;
@@ -413,6 +453,28 @@ export interface components {
             id: number;
             /** Name */
             name: string;
+        };
+        /** NextDayIn */
+        NextDayIn: {
+            /**
+             * Base Date
+             * Format: date
+             */
+            base_date: string;
+        };
+        /** NextDayOut */
+        NextDayOut: {
+            /**
+             * Base Date
+             * Format: date
+             */
+            base_date: string;
+            /** New Warnings */
+            new_warnings: number;
+            /** New Cautions */
+            new_cautions: number;
+            /** Used Fallback */
+            used_fallback: boolean;
         };
         /** PeriodCosts */
         PeriodCosts: {
@@ -747,6 +809,84 @@ export interface operations {
         };
     };
     logout_api_auth_logout_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Default Response */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    move_next_day_api_base_date_next_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NextDayIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NextDayOut"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Default Response */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    reset_to_start_api_base_date_reset_post: {
         parameters: {
             query?: never;
             header?: never;
