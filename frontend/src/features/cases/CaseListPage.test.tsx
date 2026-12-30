@@ -181,7 +181,7 @@ it('찾는 글자는 다 친 뒤에 한 번만 부르고, 치는 동안 고른 �
   }
   expect(search.value).toBe('pay')
   await waitFor(() => expect(address()).toBe('?q=pay'))
-  expect(server.calls).toEqual(['?page=1', '?q=pay&page=1'])
+  await waitFor(() => expect(server.calls).toEqual(['?page=1', '?q=pay&page=1']))
   // 옮긴 뒤에는 주소를 다시 바꾸지 않는다
   const key = address.key()
   await new Promise((done) => setTimeout(done, 400))
