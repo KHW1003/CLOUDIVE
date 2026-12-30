@@ -534,6 +534,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/cases/{case_id}/team": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Set Team
+         * @description 담당 팀을 모르는 건의 팀을 정한다. 이 건에만 쓰고 원래 태그는 바꾸지 않는다.
+         */
+        post: operations["set_team_api_cases__case_id__team_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1134,6 +1154,18 @@ export interface components {
              * Format: date-time
              */
             made_at: string;
+        };
+        /** TeamIn */
+        TeamIn: {
+            /** Version */
+            version: number;
+            /** Team Id */
+            team_id?: number | null;
+        };
+        /** TeamSetOut */
+        TeamSetOut: {
+            team: components["schemas"]["NamedRef"];
+            status: components["schemas"]["CaseStatus"];
         };
         /** TeamsOut */
         TeamsOut: {
@@ -2347,6 +2379,50 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ComplianceOut"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Default Response */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    set_team_api_cases__case_id__team_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                case_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TeamIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamSetOut"];
                 };
             };
             /** @description Unprocessable Entity */
