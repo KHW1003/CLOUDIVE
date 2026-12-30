@@ -47,6 +47,8 @@ class Investigation(Base):
     cause_code: Mapped[str | None]
     summary: Mapped[str | None]
     check_points: Mapped[list[Any] | None]
+    # 다른 원인이 아닌 이유. [{"cause_code": ..., "reason": ...}]
+    other_causes: Mapped[list[Any] | None]
     base_date: Mapped[date]
     requested_by: Mapped[int | None] = link("users.id")
     llm_call_id: Mapped[int | None] = link("llm_calls.id")
@@ -64,6 +66,8 @@ class InvestigationEvidence(Base):
 
     investigation_id: Mapped[int] = link("investigations.id", index=True)
     order_no: Mapped[int]
+    # 크게 보여 줄 숫자. LLM 이 아니라 코드가 query_result 에서 만든다
+    value: Mapped[str]
     sentence: Mapped[str]
     query_name: Mapped[str]
     query_params: Mapped[dict[str, Any]]
