@@ -1,0 +1,211 @@
+import { QueryClientProvider } from '@tanstack/react-query'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { createMemoryRouter } from 'react-router'
+import { RouterProvider } from 'react-router/dom'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import type { Schema } from '@/api/client'
+
+type CaseData = Schema['CaseOut']
+
+const server = vi.hoisted(() => {
+  const state = {
+    found: {} as Record<string, unknown>,
+    /** 열었을 때 바뀌는 값 */
+    opened: {} as Record<string, unknown>,
+    written: {} as Record<string, unknown>,
+    sent: [] as { path: string; body: unknown }[],
+    failed: null as { status: number; code: string; detail: string } | null,
+  }
+  vi.stubGlobal('fetch', async (request: Request) => {
+    const { pathname } = new URL(request.url)
+    if (request.method === 'POST') {
+      const text = await request.text()
+      state.sent.push({ path: pathname, body: text ? JSON.parse(text) : null })
+      if (pathname.endsWith('/requests')) {
+        state.found = { ...state.found, status: state.written.status, allowed_actions: ['dismiss'] }
+        return Response.json(state.written)
+      }
+      state.found = { ...state.found, ...state.opened }
+    }
+    if (state.failed) return Response.json(state.failed, { status: state.failed.status })
+    return Response.json(state.found)
+  })
+  return state
+})
+
+import { queryClient } from '@/api/queryClient'
+import { Toast } from '@/components/Toast'
+import { CaseDetailPage } from './CaseDetailPage'
+
+const NUMBERS: CaseData['numbers'] = {
+  result_code: 'normal', recent_cost: 1284, baseline_cost: 802, increase_amount: 482, increase_rate: 0.601,
+  share: 0.421, expected_cost: 810, expected_low: 724, expected_high: 880, usage_ratio: null, cost_ratio: null,
+}
+const BASE: CaseData = {
+  id: 12, version: 2, kind: 'increase', grade: 'warning', status: 'checked', project_id: 'pay-core', service: 'Compute',
+  sku: null, team: { id: 2, name: '결제팀' }, team_source: 'tag', found_date: '2026-11-20', is_declining: false,
+  numbers: NUMBERS, criteria: { rate: 0.5, share: 0.1, cost_limit: null },
+  trend: [
+    { date: '2026-11-18', cost: 110, recent_cost: 800, expected_low: null, expected_high: null },
+    { date: '2026-11-19', cost: 270, recent_cost: 1144, expected_low: 724, expected_high: 880 },
+    { date: '2026-11-20', cost: 261, recent_cost: 1284, expected_low: 724, expected_high: 880 },
+  ],
+  increased_since: '2026-11-19', resource_count: { before: 12, after: 19 },
+  shares: [{ team: { id: 2, name: '결제팀' }, increase_amount: 400 }, { team: null, increase_amount: 82 }],
+  investigation: { status: 'disabled' }, current_request_id: null, allowed_actions: ['write_request', 'dismiss'],
+}
+
+async function open(change: Partial<CaseData> = {}, path = '/cases/12') {
+  server.found = { ...BASE, ...change }
+  const router = createMemoryRouter(
+    [{ path: '/cases/:caseId', element: <CaseDetailPage /> }, { path: '*', element: <p>다른 화면</p> }],
+    { initialEntries: [path] },
+  )
+  render(
+    <QueryClientProvider client={queryClient}>
+      <RouterProvider router={router} />
+      <Toast />
+    </QueryClientProvider>,
+  )
+  await waitFor(() => expect(screen.queryByRole('status', { name: '불러오는 중입니다.' })).toBeNull())
+  return router
+}
+const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }))
+const title = () => screen.getByRole('heading', { level: 1 }).textContent
+const section = (name: string) => within(screen.getByRole('heading', { name }).closest('section')!)
+
+beforeEach(() => {
+  queryClient.clear()
+  Object.assign(server, { opened: {}, written: {}, sent: [], failed: null })
+})
+afterEach(cleanup)
+
+it('숫자와 기준, 추이, 리소스 수, 팀별 몫을 보여 준다', async () => {
+  await open()
+  expect(title()).toBe('비용이 지난 4주 평균보다 60.1% 늘었습니다.')
+  screen.getByText('최근 7일 증가액 · pay-core Compute · 결제팀')
+  screen.getByText('찾은 날 11월 20일')
+  screen.getByText('▲60.1%')
+  const basis = section('이렇게 찾았습니다')
+  basis.getByText('810 (예상 범위 724 ~ 880)')
+  basis.getByText('증가율 50.0% 이상, 비중 10.0% 이상')
+  screen.getByText('11월 19일부터 늘었습니다')
+  screen.getByRole('img', { name: '리소스 12개에서 19개' })
+  const shares = section('팀별 몫').getAllByRole('listitem')
+  expect(shares.map((row) => row.textContent?.trim())).toEqual(['결제팀 400', '태그 없음 82'])
+  section('AI 조사 결과').getByText('AI를 사용하지 않는 상태입니다.')
+  // 이미 연 건은 다시 남기지 않는다. 아직 API 가 없는 버튼도 보여 주지 않는다
+  expect(server.sent).toEqual([])
+  expect(screen.queryByText('이상 아님으로 닫기')).toBeNull()
+})
+
+it('확인 전인 건을 작성자가 열면 한 번 남기고 확인함으로 바뀐다', async () => {
+  server.opened = { status: 'checked', version: 2, allowed_actions: ['write_request', 'dismiss'] }
+  await open({ status: 'new', version: 1, allowed_actions: ['open', 'dismiss'] })
+  await screen.findByText('확인함')
+  expect(server.sent).toEqual([{ path: '/api/cases/12/open', body: null }])
+})
+
+it('요청서를 쓰면 받은 version 을 보내고 요청서 화면으로 간다', async () => {
+  server.written = { request_id: 31, status: 'drafting' }
+  const router = await open()
+  press('요청서 쓰기')
+  await screen.findByText('다른 화면')
+  expect(router.state.location.pathname).toBe('/requests/31')
+  expect(server.sent).toEqual([{ path: '/api/cases/12/requests', body: { version: 2 } }])
+})
+
+it('확인 부서가 미정이면 관리자에게 알리고 이 화면에 남는다', async () => {
+  server.written = { request_id: null, status: 'team_wait' }
+  const router = await open({ team: null, team_source: null })
+  screen.getByText('확인 부서가 미정입니다. 요청서 쓰기를 누르면 관리자에게 지정을 요청합니다.')
+  press('요청서 쓰기')
+  await screen.findByText('부서 지정 대기')
+  expect(screen.getAllByText('확인 부서를 지정해야 합니다. 관리자에게 알렸습니다.').length).toBe(2)
+  expect(router.state.location.pathname).toBe('/cases/12')
+  expect(screen.queryByRole('button', { name: '요청서 쓰기' })).toBeNull()
+})
+
+it('요청서가 있으면 누구나 바로 간다', async () => {
+  const router = await open({ status: 'approval_wait', current_request_id: 31, allowed_actions: [] })
+  press('요청서 보기')
+  expect(router.state.location.pathname).toBe('/requests/31')
+})
+
+it('관리자는 부서를 지정하는 화면으로 간다', async () => {
+  const router = await open({ status: 'team_wait', team: null, team_source: null, allowed_actions: ['set_team'] })
+  screen.getByText('확인 부서가 미정입니다. 부서를 지정해 주십시오.')
+  press('부서 지정')
+  expect(router.state.location.pathname + router.state.location.search).toBe('/tags?id=12')
+})
+
+it('할 수 없는 일의 버튼은 보여 주지 않는다', async () => {
+  await open({ status: 'new', allowed_actions: ['dismiss'] })
+  expect(screen.queryByRole('button', { name: '요청서 쓰기' })).toBeNull()
+})
+
+it('볼 수만 있는 사람에게는 목록으로 가는 버튼만 준다', async () => {
+  const router = await open({ allowed_actions: [] })
+  expect(screen.queryByRole('button', { name: '요청서 쓰기' })).toBeNull()
+  press('건 목록으로 가기')
+  expect(router.state.location.pathname).toBe('/cases')
+  expect(server.sent).toEqual([])
+})
+
+it('새로 생긴 비용은 증가율과 증가율 기준을 보여 주지 않는다', async () => {
+  await open({ numbers: { ...NUMBERS, result_code: 'new_cost', baseline_cost: 0, increase_rate: null } })
+  expect(title()).toBe('새 비용이 생겼습니다.')
+  screen.getByText('새 비용')
+  section('이렇게 찾았습니다').getByText('비중 10.0% 이상')
+  expect(document.body.textContent).not.toMatch(/NaN|Infinity|null/)
+})
+
+it('안 쓰는 곳은 중앙값과 견준 사용량과 비용을 보여 준다', async () => {
+  await open({
+    kind: 'idle', grade: 'caution', criteria: null, trend: [], increased_since: null, resource_count: null, shares: [],
+    numbers: {
+      ...NUMBERS, baseline_cost: null, increase_rate: null, share: null, expected_cost: null, expected_low: null,
+      expected_high: null, usage_ratio: 0.12, cost_ratio: 0.95,
+    },
+  })
+  screen.getByText('같은 sku 중앙값의 12.0%')
+  screen.getByText('같은 sku 중앙값의 95.0%')
+  expect(screen.queryByText('최근 5주의 하루 비용')).toBeNull()
+  expect(screen.queryByText('새 비용')).toBeNull()
+  expect(document.body.textContent).not.toMatch(/NaN|Infinity|null/)
+})
+
+it('줄어든 건은 줄었다고 적는다', async () => {
+  await open({
+    is_declining: true, resource_count: { before: 19, after: 12 },
+    numbers: { ...NUMBERS, increase_amount: -61, increase_rate: -0.076 },
+  })
+  expect(title()).toBe('비용이 지난 4주 평균보다 7.6% 줄었습니다.')
+  screen.getByText('줄어드는 중')
+  screen.getByText('▼7.6%')
+  screen.getByText('▼', { selector: 'small' })
+  screen.getByText('평소 19개, 지금 12개입니다.')
+})
+
+it.each([
+  ['none', '아직 조사하지 않았습니다.'],
+  ['running', '조사하고 있습니다. 최대 1분이 걸립니다.'],
+  ['failed', '조사하지 못했습니다. 다시 조사하거나 직접 써 주십시오.'],
+] as const)('조사 상태가 %s 이면 그 문구를 보여 준다', async (status, text) => {
+  await open({ investigation: { status } })
+  section('AI 조사 결과').getByText(text)
+})
+
+it('없는 건과 권한이 없는 사람에게 이유를 보여 준다', async () => {
+  server.failed = { status: 404, code: 'not_found', detail: '삭제되었거나 없는 항목입니다.' }
+  await open()
+  screen.getByText('삭제되었거나 없는 항목입니다.')
+  cleanup()
+  queryClient.clear()
+  server.failed = { status: 403, code: 'forbidden', detail: '이 화면을 볼 권한이 없습니다.' }
+  await open()
+  screen.getByText('이 화면을 볼 권한이 없습니다.')
+  cleanup()
+  await open({}, '/cases/abc')
+  screen.getByText('삭제되었거나 없는 항목입니다.')
+})

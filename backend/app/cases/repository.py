@@ -1,4 +1,5 @@
 from collections.abc import Sequence
+from datetime import date
 
 from sqlalchemy import Row, func, select
 from sqlalchemy.orm import Session, joinedload
@@ -6,8 +7,9 @@ from sqlalchemy.orm import Session, joinedload
 from app.ai.models import Investigation
 from app.cases.models import Case
 from app.cases.schemas import CaseFilter
-from app.common.codes import Grade
-from app.detection.models import DetectionResult
+from app.common.codes import CaseKind, Grade, RunStatus
+from app.costs.models import CostDaily
+from app.detection.models import DetectionResult, DetectionRun
 from app.detection.repository import FINISHED
 
 
@@ -50,6 +52,59 @@ def count_open(db: Session) -> Sequence[Row]:
         # 경고, 주의, 안 쓰는 곳 순서로 그린다
         .order_by(Case.grade.desc(), Case.kind.desc(), Case.status)
     ).all()
+
+
+def lock_case(db: Session, case_id: int) -> Case | None:
+    """동시에 여는 두 요청이 차례로 처리되게 이 건을 잠그고 최신 값을 읽는다."""
+    return db.scalar(
+        select(Case)
+        .where(Case.id == case_id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    )
+
+
+def find_last_investigation(db: Session, case_id: int) -> Investigation | None:
+    return db.scalar(
+        select(Investigation)
+        .where(Investigation.case_id == case_id)
+        .order_by(Investigation.id.desc())
+        .limit(1)
+    )
+
+
+def find_days(db: Session, case: Case, start: date, end: date) -> dict[date, Row]:
+    """이 건의 프로젝트와 서비스가 날마다 쓴 (비용, 리소스 수). 기록이 없는 날은 없다."""
+    rows = db.execute(
+        select(
+            CostDaily.usage_date,
+            func.sum(CostDaily.total_cost).label("cost"),
+            func.sum(CostDaily.resource_count).label("resources"),
+        )
+        .where(
+            CostDaily.project_id == case.project_id,
+            CostDaily.service == case.service,
+            CostDaily.usage_date.between(start, end),
+        )
+        .group_by(CostDaily.usage_date)
+    )
+    return {row.usage_date: row for row in rows}
+
+
+def find_expected(db: Session, case: Case, start: date, end: date) -> dict[date, Row]:
+    """날마다 탐지가 예상한 7일 비용의 범위."""
+    rows = db.execute(
+        select(DetectionRun.base_date, DetectionResult.expected_low, DetectionResult.expected_high)
+        .join(DetectionResult, DetectionResult.run_id == DetectionRun.id)
+        .where(
+            DetectionRun.status == RunStatus.DONE,
+            DetectionRun.base_date.between(start, end),
+            DetectionResult.kind == CaseKind.INCREASE,
+            DetectionResult.project_id == case.project_id,
+            DetectionResult.service == case.service,
+        )
+    )
+    return {row.base_date: row for row in rows}
 
 
 def _conditions(where: CaseFilter) -> list:
