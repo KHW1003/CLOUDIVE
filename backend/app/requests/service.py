@@ -1,19 +1,35 @@
 """요청서와 상태 (담당 채은)."""
 
-from datetime import date
+from datetime import date, timedelta
+from decimal import Decimal
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.auth.models import User
+from app.auth.models import Team, User
 from app.cases.models import Case
 from app.clock.service import get_base_date
-from app.common.codes import CaseStatus, EventType, NoticeKind, Role
+from app.common.codes import CaseKind, CaseStatus, EventType, NoticeKind, Role
 from app.common.errors import ApiError, FieldProblem
+from app.common.schemas import NamedRef
+from app.detection.models import DetectionResult
 from app.notices.service import notify
 from app.requests import repository
-from app.requests.models import CaseEvent, Request
-from app.requests.rules import MOVES
+from app.requests.models import CaseEvent, Request, RequestVersion
+from app.requests.numbers import find_unknown
+from app.requests.rules import MOVES, allowed_actions
+from app.requests.schemas import (
+    NumbersOut,
+    RequestOut,
+    RequestVersionOut,
+    SaveIn,
+    ShareOut,
+    WriteOut,
+)
+from app.settings.service import get_settings
+
+WINDOW_DAYS = 7
+WAITING_REPLY = (CaseStatus.DELIVERED, CaseStatus.IN_PROGRESS)
 
 
 def change_status(
@@ -113,3 +129,184 @@ def add_event(
             reason=reason,
         )
     )
+
+
+def write_request(db: Session, case_id: int, user: User, version: int) -> WriteOut:
+    """요청서를 새로 만든다 (F-05-04, F-06-10). 숫자는 지금 기준일의 값으로 고정한다."""
+    old = repository.find_current_request(db, case_id)
+    old_status = db.scalar(select(Case.status).where(Case.id == case_id))
+    case = change_status(db, case_id=case_id, action="write_request", actor=user, version=version)
+    if case.team_id is None:
+        return WriteOut(request_id=None, status=CaseStatus.TEAM_WAIT)
+    if old is not None:
+        old.ended_status = old_status
+
+    result = db.get_one(DetectionResult, case.result_id)
+    shares = [
+        {"team": name, "increase_amount": str(share.increase_amount)}
+        for share, name in repository.find_shares(db, case_id)
+        if share.team_id != case.team_id
+    ]
+    request = Request(
+        case_id=case_id,
+        request_no=repository.next_request_no(db, case_id),
+        title=_title_of(case),
+        author_id=user.id,
+        team_id=case.team_id,
+        base_date=get_base_date(db),
+        recent_cost=result.recent_cost,
+        baseline_cost=result.baseline_cost,
+        increase_amount=case.increase_amount,
+        increase_rate=result.increase_rate,
+        other_shares=shares or None,
+        due_days=get_settings(db).due_days,
+    )
+    db.add(request)
+    db.flush()
+    return WriteOut(request_id=request.id, status=CaseStatus(case.status))
+
+
+def find_visible_request(db: Session, request_id: int, user: User) -> Request:
+    """받는 팀에게는 자기 팀에 전달된 것만 보인다. 나머지는 없는 것으로 답한다 (RQ-FLOW-03)."""
+    request = db.get(Request, request_id)
+    if request is None or (user.role == Role.RECEIVER and not _is_delivered_to(request, user)):
+        raise ApiError("not_found")
+    return request
+
+
+def find_open_request(db: Session, request_id: int, user: User) -> Request:
+    """고치거나 처리할 요청서. 새 요청서로 바뀐 옛것은 손댈 수 없다."""
+    request = find_visible_request(db, request_id, user)
+    if request.ended_status is not None:
+        raise ApiError("already_handled")
+    return request
+
+
+def save_request(db: Session, request: Request, user: User, body: SaveIn) -> None:
+    """고친 글을 새 버전으로 남긴다 (F-06-02). 이전 글은 그대로 있다."""
+    change_status(db, case_id=request.case_id, action="save", actor=user, version=body.version)
+    last = repository.find_last_version(db, request.id)
+    request.due_days = body.due_days
+    db.add(
+        RequestVersion(
+            request_id=request.id,
+            version_no=last.version_no + 1 if last else 1,
+            written_by="writer",
+            user_id=user.id,
+            cause_text=body.cause_text,
+            actual_reason=body.actual_reason,
+            action_text=body.action_text,
+        )
+    )
+    db.flush()
+
+
+def submit_request(db: Session, request: Request, user: User, version: int) -> None:
+    """승인을 요청한다 (F-06-04). 꼭 써야 하는 칸이 비어 있으면 그 칸을 알려 준다."""
+    last = repository.find_last_version(db, request.id)
+    blanks = [
+        FieldProblem(field=field, message="꼭 써야 하는 칸입니다.")
+        for field in ("cause_text", "action_text")
+        if last is None or not getattr(last, field).strip()
+    ]
+    if blanks:
+        raise ApiError("invalid_input", "꼭 써야 하는 칸입니다.", blanks)
+    change_status(db, case_id=request.case_id, action="submit", actor=user, version=version)
+
+
+def read_request(db: Session, request: Request, user: User) -> RequestOut:
+    case = db.get_one(Case, request.case_id)
+    status = CaseStatus(request.ended_status or case.status)
+    base_date = get_base_date(db)
+    author = db.get_one(User, request.author_id)
+    approver = db.get_one(User, request.approver_id) if request.approver_id else None
+    versions = [
+        RequestVersionOut(
+            version_no=row.version_no,
+            written_by=row.written_by,
+            user_name=name,
+            cause_text=row.cause_text,
+            actual_reason=row.actual_reason,
+            action_text=row.action_text,
+            created_at=row.created_at,
+        )
+        for row, name in repository.find_versions(db, request.id)
+    ]
+    if user.role == Role.RECEIVER:
+        versions = versions[-1:]
+
+    waiting = rejected = None
+    if status in (CaseStatus.APPROVAL_WAIT, CaseStatus.AUTHOR_CHECK):
+        waiting = repository.find_last_event(db, request.id, status)
+    # 고쳐 쓰는 동안에도 반려된 이유를 보여 준다 (F-06-07)
+    if status in (CaseStatus.REJECTED, CaseStatus.DRAFTING):
+        rejected = repository.find_last_event(db, request.id, CaseStatus.REJECTED)
+
+    return RequestOut(
+        id=request.id,
+        case_id=case.id,
+        request_no=request.request_no,
+        version=case.version,
+        status=status,
+        title=request.title,
+        project_id=case.project_id,
+        service=case.service,
+        author=NamedRef.model_validate(author),
+        approver=NamedRef.model_validate(approver) if approver else None,
+        team=NamedRef.model_validate(db.get_one(Team, request.team_id)),
+        base_date=request.base_date,
+        period_from=request.base_date - timedelta(days=WINDOW_DAYS - 1),
+        period_to=request.base_date,
+        numbers=NumbersOut.model_validate(request),
+        other_shares=[ShareOut.model_validate(share) for share in request.other_shares]
+        if request.other_shares
+        else None,
+        due_days=request.due_days,
+        delivered_date=request.delivered_date,
+        due_date=request.due_date,
+        is_overdue=status in WAITING_REPLY
+        and request.due_date is not None
+        and request.due_date < base_date,
+        waiting_since=waiting.base_date if waiting else None,
+        reject_reason=rejected.reason if rejected else None,
+        reply_note=request.reply_note,
+        versions=versions,
+        number_warnings=_number_warnings(request, versions),
+        allowed_actions=_actions_for(request, status, user),
+    )
+
+
+def _title_of(case: Case) -> str:
+    what = "비용 증가" if case.kind == CaseKind.INCREASE else "안 쓰는 곳"
+    return f"{case.project_id} {case.service} {what} 확인 요청"
+
+
+def _actions_for(request: Request, status: CaseStatus, user: User) -> list[str]:
+    if request.ended_status is not None:
+        return []
+    actions = allowed_actions(status, user.role)
+    is_author = request.author_id == user.id
+    # 취소는 쓴 사람만, 승인은 쓴 사람이 아닌 사람만 한다
+    return [
+        action
+        for action in actions
+        if not (action == "cancel" and not is_author) and not (action == "approve" and is_author)
+    ]
+
+
+def _number_warnings(request: Request, versions: list[RequestVersionOut]) -> list[str]:
+    if not versions or versions[-1].written_by == "ai":
+        return []
+    last = versions[-1]
+    start = request.base_date - timedelta(days=WINDOW_DAYS - 1)
+    known = [
+        request.recent_cost,
+        request.baseline_cost,
+        request.increase_amount,
+        request.increase_rate * 100 if request.increase_rate is not None else None,
+        request.due_days,
+        WINDOW_DAYS,
+        *(part for day in (start, request.base_date) for part in (day.year, day.month, day.day)),
+        *(Decimal(share["increase_amount"]) for share in request.other_shares or []),
+    ]
+    return find_unknown((last.cause_text, last.actual_reason, last.action_text), known)

@@ -4,6 +4,7 @@ from collections.abc import Callable
 from datetime import date
 
 import pytest
+from fastapi.testclient import TestClient
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -275,3 +276,133 @@ def test_dismiss_keeps_reason_filled_before(
     case.status, case.dismiss_reason = "checked", "planned"
     act("dismiss", "writer", "계획된 증가")
     assert (case.status, case.dismiss_reason, case.closed_date) == ("dismissed", "planned", DAY)
+
+
+TEXT = {
+    "cause_text": "최근 7일 비용이 1,284로 482 늘었습니다.",
+    "actual_reason": None,
+    "action_text": "밤에도 필요한 서버인지 확인해 주십시오.",
+    "due_days": 5,
+}
+
+
+@pytest.fixture
+def written(login, db: Session, case: Case, users: dict[str, User]) -> tuple[TestClient, dict]:
+    """작성자가 요청서를 막 만든 상태."""
+    case.status = "checked"
+    db.commit()
+    client = login(Role.WRITER)
+    made = client.post(f"/api/cases/{case.id}/requests", json={"version": case.version}).json()
+    return client, client.get(f"/api/requests/{made['request_id']}").json()
+
+
+def test_write_fixes_numbers(written: tuple[TestClient, dict], db: Session, case: Case) -> None:
+    _, body = written
+    assert (body["status"], body["request_no"], body["due_days"]) == ("drafting", 1, 7)
+    assert body["title"] == "결제 Compute 비용 증가 확인 요청"
+    assert (body["period_from"], body["period_to"]) == ("2026-11-14", "2026-11-20")
+    assert body["numbers"]["recent_cost"] == 1284
+    assert body["numbers"]["increase_amount"] == 482
+    assert body["team"]["name"] == "결제팀"
+    assert (body["versions"], body["other_shares"]) == ([], None)
+    assert body["allowed_actions"] == ["save", "submit", "dismiss"]
+
+
+def test_unknown_team_makes_no_request(login, db: Session, case: Case) -> None:
+    case.status = "checked"
+    db.commit()
+    answer = login(Role.WRITER).post(f"/api/cases/{case.id}/requests", json={"version": 1})
+    assert answer.json() == {"request_id": None, "status": "team_wait"}
+    assert db.scalars(select(Request)).all() == []
+
+
+def test_save_keeps_every_version(written: tuple[TestClient, dict]) -> None:
+    client, body = written
+    url = f"/api/requests/{body['id']}/versions"
+    first = client.post(url, json={**TEXT, "version": body["version"]}).json()
+    second = client.post(
+        url, json={**TEXT, "cause_text": "비용이 999 늘었습니다.", "version": first["version"]}
+    ).json()
+
+    assert [v["version_no"] for v in second["versions"]] == [1, 2]
+    assert second["versions"][0]["cause_text"] == TEXT["cause_text"]
+    assert second["versions"][1]["user_name"] == "김작성"
+    assert (second["version"], second["due_days"]) == (body["version"] + 2, 5)
+    # 계산한 값에 없는 숫자는 막지 않고 알려만 준다
+    assert (first["number_warnings"], second["number_warnings"]) == ([], ["999"])
+    # 옛 화면에서 누른 저장은 받지 않는다
+    old = client.post(url, json={**TEXT, "version": body["version"]})
+    assert (old.status_code, old.json()["code"]) == (409, "already_handled")
+
+
+@pytest.mark.parametrize("days", [0, 31])
+def test_due_days_range(written: tuple[TestClient, dict], days: int) -> None:
+    client, body = written
+    answer = client.post(
+        f"/api/requests/{body['id']}/versions",
+        json={**TEXT, "due_days": days, "version": body["version"]},
+    )
+    assert answer.status_code == 422
+    assert answer.json()["fields"][0]["field"] == "due_days"
+
+
+def test_submit_needs_text(written: tuple[TestClient, dict]) -> None:
+    client, body = written
+    url = f"/api/requests/{body['id']}"
+    empty = client.post(f"{url}/submit", json={"version": body["version"]})
+    assert empty.status_code == 422
+    assert [f["field"] for f in empty.json()["fields"]] == ["cause_text", "action_text"]
+
+    saved = client.post(f"{url}/versions", json={**TEXT, "version": body["version"]}).json()
+    sent = client.post(f"{url}/submit", json={"version": saved["version"]}).json()
+    assert (sent["status"], sent["waiting_since"]) == ("approval_wait", "2026-11-20")
+    # 승인을 요청한 뒤에는 고칠 수 없다
+    late = client.post(f"{url}/versions", json={**TEXT, "version": sent["version"]})
+    assert late.status_code == 409
+
+
+def test_who_can_read(
+    written: tuple[TestClient, dict], login, db: Session, users: dict[str, User]
+) -> None:
+    client, body = written
+    url = f"/api/requests/{body['id']}"
+    for _ in range(2):
+        body = client.post(f"{url}/versions", json={**TEXT, "version": body["version"]}).json()
+
+    assert login(Role.APPROVER).get(url).json()["allowed_actions"] == []
+    # 전달하기 전에는 받는 팀에게 없는 것으로 답한다
+    assert login(Role.RECEIVER).get(url).status_code == 404
+
+    row = db.get_one(Request, body["id"])
+    db.get_one(Case, row.case_id).status = "delivered"
+    row.due_date = DAY
+    deliver(db, row, users)
+    db.commit()
+    seen = login(Role.RECEIVER).get(url).json()
+    assert [v["version_no"] for v in seen["versions"]] == [2]
+    assert seen["allowed_actions"] == ["start", "unable"]
+    # 기한 당일은 아직 지난 것이 아니다
+    assert seen["is_overdue"] is False
+
+
+def test_only_writer_can_write(login, db: Session, case: Case) -> None:
+    client = login(Role.APPROVER)
+    answer = client.post(f"/api/cases/{case.id}/requests", json={"version": 1})
+    assert answer.status_code == 403
+
+
+def test_request_again(
+    written: tuple[TestClient, dict], db: Session, case: Case, users: dict[str, User]
+) -> None:
+    client, body = written
+    case.status = "unable_reply"
+    db.commit()
+    again = client.post(f"/api/cases/{case.id}/requests", json={"version": case.version}).json()
+    assert again["request_id"] != body["id"]
+    new = client.get(f"/api/requests/{again['request_id']}").json()
+    old = client.get(f"/api/requests/{body['id']}").json()
+    assert (new["request_no"], new["status"]) == (2, "drafting")
+    # 이전 요청서는 그때 상태로 남고 손댈 수 없다
+    assert (old["status"], old["allowed_actions"]) == ("unable_reply", [])
+    late = client.post(f"/api/requests/{old['id']}/submit", json={"version": new["version"]})
+    assert late.status_code == 409
