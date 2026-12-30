@@ -65,7 +65,7 @@ MOVES: dict[str, Move] = {
     "start": Move(Role.RECEIVER, {S.DELIVERED: S.IN_PROGRESS}),
     "complete": Move(
         Role.RECEIVER,
-        {S.DELIVERED: S.DONE_REPLY, S.IN_PROGRESS: S.DONE_REPLY},
+        {S.IN_PROGRESS: S.DONE_REPLY},
         NoticeKind.REPLIED,
         needs_reason=True,
     ),
@@ -78,3 +78,15 @@ MOVES: dict[str, Move] = {
     # 관리자
     "set_team": Move(Role.ADMIN, {S.TEAM_WAIT: S.CHECKED}, NoticeKind.TEAM_SET),
 }
+
+# 2단계 기능. API 를 만들 때까지 버튼을 보여 주지 않는다
+NOT_READY = {"approver_edit"}
+
+
+def allowed_actions(status: str, role: str) -> list[str]:
+    """이 상태에서 이 역할이 할 수 있는 일. 화면은 이것만 보고 버튼을 그린다."""
+    return [
+        action
+        for action, move in MOVES.items()
+        if move.role == role and status in move.moves and action not in NOT_READY
+    ]

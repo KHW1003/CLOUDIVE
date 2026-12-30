@@ -2,7 +2,7 @@
 
 import pytest
 
-from app.requests.rules import MOVES
+from app.requests.rules import MOVES, allowed_actions
 
 TABLE = [
     ("open", "writer", "new", "checked"),
@@ -24,7 +24,7 @@ TABLE = [
     ("reject", "approver", "approval_wait", "rejected"),
     ("approver_edit", "approver", "approval_wait", "author_check"),
     ("start", "receiver", "delivered", "in_progress"),
-    ("complete", "receiver", "delivered in_progress", "done_reply"),
+    ("complete", "receiver", "in_progress", "done_reply"),
     ("unable", "receiver", "delivered in_progress", "unable_reply"),
     ("set_team", "admin", "team_wait", "checked"),
 ]
@@ -44,3 +44,17 @@ def test_no_extra_action() -> None:
 def test_actions_that_need_reason() -> None:
     needs = {action for action, move in MOVES.items() if move.needs_reason}
     assert needs == {"cancel", "dismiss", "reject", "complete", "unable"}
+
+
+@pytest.mark.parametrize(
+    ("status", "role", "actions"),
+    [
+        ("drafting", "writer", ["save", "submit", "dismiss"]),
+        ("approval_wait", "approver", ["approve", "reject"]),
+        ("delivered", "receiver", ["start", "unable"]),
+        ("drafting", "approver", []),
+        ("closed", "writer", []),
+    ],
+)
+def test_allowed_actions(status: str, role: str, actions: list[str]) -> None:
+    assert allowed_actions(status, role) == actions
