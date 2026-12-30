@@ -21,7 +21,9 @@ export function TurnBoxes({ rows }: { rows: TurnRow[] }) {
       <ol>
         {rows.map(({ name, mine, items }) => (
           <li key={name} className={mine ? 'mine' : ''}>
-            <span>{name}</span>
+            <span>
+              {name} {mine && <em>내 차례</em>}
+            </span>
             <span className="boxes" aria-hidden="true">
               {items.map((item) => (
                 <i key={item.id} className={look(item.grade)} title={item.name} />

@@ -2,7 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useEffect } from 'react'
 import { Link, Navigate, NavLink, Outlet, useLocation } from 'react-router'
 import { api, take } from '@/api/client'
-import { Brand } from '@/components/Icon'
+import { Brand, Icon } from '@/components/Icon'
 import { Forbidden, QueryView } from '@/components/PageState'
 import { useMe, type Me } from '@/features/auth/useMe'
 import { DATA_KIND, ROLE } from '@/lib/codes'
@@ -10,7 +10,7 @@ import { monthDayWeek } from '@/lib/format'
 import { useTheme } from '@/lib/theme'
 import { Frame } from './Frame'
 import { Bell } from '@/features/notices/Bell'
-import { menuAt, menuFor } from './menu'
+import { menuAt, menuFor, startsGroup } from './menu'
 import { TabBar } from './TabBar'
 
 /** 로그인한 사람에게만 화면을 보여 준다 */
@@ -68,8 +68,14 @@ function Layout({ me: { user, app } }: { me: Me }) {
             <Brand />
           </Link>
         }
-        menu={menu.filter((item) => item !== settings).map((item) => (
-          <NavLink key={item.path} to={item.path} end={item.path === '/'}>
+        menu={menu.filter((item) => item !== settings).map((item, i, shown) => (
+          <NavLink
+            key={item.path}
+            to={item.path}
+            end={item.path === '/'}
+            className={startsGroup(shown, i) ? 'apart' : undefined}
+          >
+            <Icon name={item.icon} />
             {item.label}
           </NavLink>
         ))}
@@ -85,20 +91,22 @@ function Layout({ me: { user, app } }: { me: Me }) {
         }
         // 읽지 않은 수는 세환이 /notifications/unread-count 로 채운다 (F-03-03)
         tools={
-          <Link to="/notifications" className="theme bell">
-            <Bell />
-          </Link>
+          <>
+            <Link to="/notifications" className="theme bell">
+              <Bell />
+            </Link>
+            {settings && (
+              <Link to={settings.path} className="theme gear">
+                <Icon name="settings" />
+                {settings.label}
+              </Link>
+            )}
+          </>
         }
         person={{
           name: user.name,
           role: user.team?.name ?? ROLE[user.role],
-          // 설정은 이름을 눌러 여는 목록에 둔다. 위쪽 줄에는 일하는 화면만 남긴다
-          list: (
-            <>
-              {settings && <NavLink to={settings.path}>{settings.label}</NavLink>}
-              {logoutButton}
-            </>
-          ),
+          list: logoutButton,
         }}
       >
         {allowed ? <Outlet /> : <Forbidden />}

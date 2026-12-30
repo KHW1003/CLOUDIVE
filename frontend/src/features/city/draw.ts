@@ -31,6 +31,7 @@ const ABOVE = 60
 const BELOW = 52
 /** 한 화면에 도시가 다 들어오는 크기까지만 키운다 */
 const BIGGEST = 1.12
+const SMALLEST = 0.3
 
 const NAMES = [
   'bg', 'ink', 'secondary', 'muted', 'grid', 'grid-cross', 'district', 'district-fill',
@@ -85,8 +86,8 @@ function circleOf(points: Point[]) {
 /** 도시를 한 바퀴 돌려도 상자 안에 들어가는 크기. 도시는 언제나 화면 가운데에 온다 */
 export function fitCity(
   { blocks, ground }: Land,
-  /** side 는 도시의 양옆에 비워 두는 너비 */
-  box: { width: number; height: number; side: number },
+  /** side 는 도시의 양옆에 비워 두는 너비, tallest 는 도시가 넘지 않을 높이 */
+  box: { width: number; height: number; side: number; tallest?: number },
 ) {
   const EDGE = 0.58
   const { at, radius } = circleOf(
@@ -97,14 +98,16 @@ export function fitCity(
       )
     }),
   )
-  const scale = Math.min(BIGGEST, (box.width - box.side * 2) / (radius * 2))
+  const tall = radius * 2 * FLAT + TALLEST
+  const byHeight = box.tallest ? Math.max(SMALLEST, (box.tallest - ABOVE - BELOW) / tall) : BIGGEST
+  const scale = Math.min(BIGGEST, byHeight, (box.width - box.side * 2) / (radius * 2))
   return {
     scale,
     ground,
     /** 화면에서 도시가 도는 원의 반지름 */
     radius: radius * scale,
     /** 이름표까지 다 보이는 데 필요한 높이 */
-    need: Math.ceil((radius * 2 * FLAT + TALLEST) * scale + ABOVE + BELOW),
+    need: Math.ceil(tall * scale + ABOVE + BELOW),
     middle: { i: at.x / LONG.i, j: at.y / LONG.j },
     center: { x: box.width / 2, y: box.height - BELOW - radius * FLAT * scale },
   }
@@ -126,6 +129,7 @@ export function project({ scale, middle, center, ground }: Fit, turn: number) {
       const [i, j] = [at.i - middle.i, at.j - middle.j]
       return add(center, spin(i * U.x + j * V.x, i * U.y + j * V.y))
     },
+    on: (at: Cell) => add(center, spin((at.i - middle.i) * U.x + (at.j - middle.j) * V.x, (at.i - middle.i) * U.y + (at.j - middle.j) * V.y)),
     /** 땅 위의 방향을 경비원이 바라보는 각도로 */
     angle(di: number, dj: number) {
       const way = spin(di * U.x + dj * V.x, di * U.y + dj * V.y)
@@ -291,15 +295,136 @@ export function floorOf(block: Block, view: View): Quad {
   return facing([spot(-1, -1), spot(1, -1), spot(1, 1), spot(-1, 1)]).quad
 }
 
+/** 바닥을 눕히기 전 벽의 법선이 화면 오른쪽을 향하는 정도 */
+function wallShade(a: Point, b: Point) {
+  const dx = b.x - a.x, dy = (b.y - a.y) / FLAT
+  const right = -dy / (Math.hypot(dx, dy) || 1)
+  // 정면은 중간 밝기다. 모서리가 바뀌는 순간에도 같은 면의 값이 이어진다
+  return 0.5 + right * (0.75 - 0.25 * right * right)
+}
+
+/** 건물 밑면을 오른쪽 아래로 짧게 밀어 만든 그림자.
+    모든 윤곽의 감는 방향이 같아 겹친 곳도 한 번만 칠해진다 */
+export function drawShadows(pen: Pen, standing: Standing[], view: View, dark: boolean) {
+  const { scale } = view
+  const shadows = new Path2D()
+  // 한쪽 벽이 가늘어지는 정면 부근에서만 그림자를 부드럽게 보강한다
+  const ux = Math.abs(view.u.x), vx = Math.abs(view.v.x)
+  const side = Math.min(ux, vx) / (Math.max(ux, vx) || 1)
+  const front = Math.max(0, 1 - 16 * side * side) ** 2
+  for (const { base, height } of standing) {
+    if (height <= 0) continue
+    const reach = Math.min(19 * scale, height * 0.108)
+    const dx = reach + front * Math.max(0, Math.min(8 * scale, height * 0.45) - reach)
+    const dy = dx * (0.56 + 0.12 * front)
+    for (let n = 0; n < 4; n++) {
+      const a = base[n]!, b = base[(n + 1) % 4]!
+      const forward = (b.x - a.x) * dy - (b.y - a.y) * dx < 0
+      const x = forward ? dx : 0, y = forward ? dy : 0
+      if (n === 0) shadows.moveTo(a.x + x, a.y + y)
+      else shadows.lineTo(a.x + x, a.y + y)
+      shadows.lineTo(b.x + x, b.y + y)
+    }
+    shadows.closePath()
+  }
+  pen.save()
+  pen.fillStyle = dark ? '#000000' : '#30352b'
+  pen.globalAlpha *= (dark ? 56 + 12 * front : 21 + 8 * front) / 255
+  pen.fill(shadows, 'nonzero')
+  pen.restore()
+}
+
+/** 벽마다 같은 명암을 늘여 쓴다. 그라데이션은 펜마다 한 번만 만든다 */
+const wallWashes = new WeakMap<Pen, CanvasGradient>()
+function wallWash(pen: Pen) {
+  let wash = wallWashes.get(pen)
+  if (!wash) {
+    wash = pen.createLinearGradient(0, 0, 0, 1)
+    wash.addColorStop(0, 'rgba(255,255,250,0.105)')
+    wash.addColorStop(0.38, 'rgba(255,255,250,0.025)')
+    wash.addColorStop(0.60, 'rgba(30,34,27,0)')
+    wash.addColorStop(1, 'rgba(20,24,18,0.075)')
+    wallWashes.set(pen, wash)
+  }
+  return wash
+}
+
+/** 알림 층은 지붕 색을 기준으로 명도만 낮춘다 */
+function alertTop(palette: Palette, grade: Grade, dark: boolean) {
+  const fill = dark
+    ? palette[`${grade}-stripe`]
+    : grade === 'warning' ? '#e2512f' : '#d99a26'
+  const edge = blend(fill, '#000000', 0.13, 128)
+  return { fill, line: blend(fill, '#000000', 0.065, 128), edge }
+}
+
+/** 밝은 빛과 세로 그라데이션은 회색 벽에만 적용한다 */
+function finishWalls(pen: Pen, base: Quad, roof: Quad, scale: number, dark: boolean) {
+  const height = base[0].y - roof[0].y
+  if (height < 0.5) return
+  const wash = wallWash(pen)
+  const foot = Math.min(0.18, 3.2 * scale / height)
+  const lip = Math.min(0.12, 1.65 * scale / height)
+  for (const [a, b] of [[3, 2], [2, 1]] as const) {
+    const p = roof[a], q = roof[b]
+    const width = q.x - p.x
+    if (width < 0.02) continue
+    const shade = wallShade(base[a], base[b])
+    pen.save()
+    // 한 변을 지붕 모서리에 맞추고 세로축은 벽의 실제 높이에 맞춘다
+    pen.transform(width, q.y - p.y, 0, height, p.x, p.y)
+    const alpha = pen.globalAlpha
+    pen.fillStyle = '#fffffa'
+    pen.globalAlpha = alpha * (1 - shade) * (dark ? 0.075 : 0.085)
+    pen.fillRect(0, 0, 1, 1)
+    pen.globalAlpha = alpha
+    pen.fillStyle = wash
+    pen.fillRect(0, 0, 1, 1)
+    // 지붕 바로 밑과 바닥에 닿는 곳만 얇게 그늘을 넣는다
+    pen.fillStyle = dark ? '#0000002b' : '#22261d19'
+    pen.fillRect(0, 0, 1, lip)
+    pen.fillStyle = dark ? '#00000034' : '#24281f19'
+    pen.fillRect(0, 1 - foot, 1, foot)
+    pen.restore()
+  }
+}
+
+/** 지붕 안쪽에 낮은 턱을 만든다. 바깥 윤곽과 이름표의 기준점은 움직이지 않는다 */
+function finishRoof(pen: Pen, roof: Quad, scale: number, dark: boolean) {
+  const inner = roof.map((p, n) => mix(p, roof[(n + 2) % 4]!, 0.038)) as Quad
+  fill(pen, roof, '#fffffb', dark ? 0.085 : 0.30)
+  pen.save()
+  pen.beginPath()
+  pen.moveTo(roof[0].x, roof[0].y)
+  for (let n = 1; n < 4; n++) pen.lineTo(roof[n]!.x, roof[n]!.y)
+  pen.closePath()
+  pen.moveTo(inner[0].x, inner[0].y)
+  for (let n = 1; n < 4; n++) pen.lineTo(inner[n]!.x, inner[n]!.y)
+  pen.closePath()
+  pen.fillStyle = dark ? '#ffffff26' : '#ffffff52'
+  pen.fill('evenodd')
+  pen.restore()
+  const fine = Math.max(0.45, Math.min(0.85, scale * 0.78))
+  line(pen, [...inner, inner[0]], '#22271e', fine, dark ? 0.32 : 0.18)
+  line(pen, [roof[3], roof[2], roof[1]], '#fffffa', fine, dark ? 0.32 : 0.58)
+}
+
 /** 팀 구역: 건물들이 함께 올라선 받침 하나 */
-export function drawBlock(pen: Pen, palette: Palette, block: Block, view: View, active: boolean) {
+export function drawBlock(pen: Pen, palette: Palette, block: Block, view: View, active: boolean, dark: boolean) {
   const floor = floorOf(block, view)
   const thick = 5 * view.scale
   const under = floor.map((p) => lift(p, -thick)) as Quad
   const edge = palette[active ? 'ink' : 'district']
+  // 받침 바로 밑의 짧은 그늘도 기존 두께 안에서 이어지게 한다
+  const shadow = under.map((p) => ({ x: p.x + 1.7 * view.scale, y: p.y + 1.25 * view.scale }))
+  fill(pen, shadow, '#000000', dark ? 0.19 : 0.062)
   for (const [a, b] of [[3, 2], [2, 1]] as const) {
     const side = [floor[a], floor[b], under[b], under[a]]
     fill(pen, side, palette['district-active'])
+    const shade = wallShade(floor[a], floor[b])
+    fill(pen, side, '#fffffa', (1 - shade) * (dark ? 0.12 : 0.24))
+    fill(pen, side, '#1c211a', shade * (dark ? 0.15 : 0.075))
+    line(pen, [under[a], under[b]], '#11150f', 1, dark ? 0.32 : 0.13)
     line(pen, [...side, side[0]!], edge, 0.8, 0.8)
   }
   fill(pen, floor, palette.bg)
@@ -341,12 +466,6 @@ export function blend(a: string, b: string, t: number, steps = 24) {
   }
   return color
 }
-/** 벽이 얼마나 오른쪽을 보는지. 0 이면 가장 밝은 왼쪽 벽이다 */
-function shadeOf(a: Point, b: Point, center: Point) {
-  const [x, y] = [(a.x + b.x) / 2 - center.x, ((a.y + b.y) / 2 - center.y) / FLAT]
-  return Math.max(0, Math.min(1, (x / Math.hypot(x, y) + 0.62) / 1.4))
-}
-
 /** 다른 팀을 볼 때 건물을 바탕색으로 덮어 옅게 만든다. 외곽선은 남겨서 모양이 보인다 */
 export function fade(pen: Pen, palette: Palette, { base, roof, outline }: Standing) {
   fill(pen, outline, palette.bg, Number(palette.fade))
@@ -357,11 +476,12 @@ export function fade(pen: Pen, palette: Palette, { base, roof, outline }: Standi
 }
 
 /** floor 는 땅에 닿는 선이 보이는 정도 */
-export function drawBuilding(pen: Pen, palette: Palette, building: Standing, most: number, view: View, focus: boolean, floor: number) {
+export function drawBuilding(pen: Pen, palette: Palette, building: Standing, most: number, view: View, focus: boolean, floor: number, dark: boolean) {
   const { base, roof, grade, recent, average } = building
   const up = (value: number) => base.map((p) => lift(p, heightOf(value, most, view.scale))) as Quad
   const usual = up(average)
   const over = grade !== null && recent > average
+  const accent = over ? alertTop(palette, grade, dark) : null
   const gap = Math.max(1.9, Math.min(3.2, 2.8 * view.scale))
   const edge = focus ? palette.ink : palette['building-edge']
   const [weight, strong] = [Number(palette['edge-weight']), Number(palette['edge-opacity'])]
@@ -371,28 +491,50 @@ export function drawBuilding(pen: Pen, palette: Palette, building: Standing, mos
       ? [palette[`${kind}-face`], palette[`${kind}-side`], palette[`${kind}-stripe`], palette[`${kind}-stripe`]]
       : [palette['building-left'], palette['building-right'], palette['building-line'], palette['building-line-dark']]
     for (const [a, b] of [[3, 2], [2, 1]] as const) {
-      const shade = shadeOf(base[a], base[b], building.center)
-      face(pen, [from[a], from[b]], [to[a], to[b]], blend(face1, face2, shade), blend(line1, line2, shade), gap, kind ? 0.9 : 0.81)
+      const shade = wallShade(base[a], base[b])
+      const levels = 128
+      if (kind && accent) {
+        // 지붕과 같은 색에서 왼쪽은 조금, 오른쪽은 한 단계 더 어둡게 한다
+        const wall = blend(accent.fill, '#000000', 0.055 + shade * 0.08, levels)
+        face(pen, [from[a], from[b]], [to[a], to[b]],
+          wall, accent.fill, gap, 0.58)
+        continue
+      }
+      face(pen, [from[a], from[b]], [to[a], to[b]],
+        blend(face1, face2, shade, levels),
+        blend(line1, line2, shade, levels),
+        gap, kind ? 0.9 : 0.81)
     }
   }
   floors(base, over ? usual : roof, null)
+  finishWalls(pen, base, over ? usual : roof, view.scale, dark)
   if (over) floors(usual, roof, grade)
   for (const n of [1, 2, 3] as const) {
     line(pen, [base[n], over ? usual[n] : roof[n]], edge, focus ? 1.4 : weight, focus ? 1 : strong)
-    if (over) line(pen, [usual[n], roof[n]], palette[`${grade}-roof`], 0.95, 0.95)
+    if (over) line(pen, [usual[n], roof[n]], accent!.edge, 0.95, 0.95)
   }
   line(pen, [base[3], base[2], base[1]], edge, weight, strong * floor)
 
   // 지붕
   const top = over
-    ? { fill: palette[`${grade}-stripe`], line: palette[`${grade}-roof`], edge: palette[`${grade}-roof`] }
+    ? accent!
     : { fill: palette['building-top'], line: palette['building-roof'], edge: palette['building-edge'] }
   fill(pen, roof, top.fill)
   const [a, b, c, d] = building.crossed ? [roof[1], roof[2], roof[3], roof[0]] : roof
   const rows = Math.max(4, Math.floor((LONG.j * SPREAD * view.scale * 0.73) / gap))
+  pen.save()
+  pen.strokeStyle = top.line
+  pen.lineWidth = 0.8
+  pen.globalAlpha *= over ? 0.48 : 0.68
+  pen.beginPath()
   for (let n = 1; n < rows; n++) {
-    line(pen, [mix(a, d, n / rows), mix(b, c, n / rows)], top.line, 0.8, over ? 0.85 : 0.68)
+    const t = n / rows
+    pen.moveTo(a.x + (d.x - a.x) * t, a.y + (d.y - a.y) * t)
+    pen.lineTo(b.x + (c.x - b.x) * t, b.y + (c.y - b.y) * t)
   }
+  pen.stroke()
+  pen.restore()
+  if (!over) finishRoof(pen, roof, view.scale, dark)
   line(pen, [...roof, roof[0]], top.edge, weight, 0.95)
 
   if (over) {

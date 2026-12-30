@@ -4,6 +4,7 @@ import { RuleChart, type Rules, type RuleSpot } from '@/components/charts/RuleCh
 import { Button } from '@/components/Button'
 import { ConfirmDialog } from '@/components/Dialog'
 import { Seg } from '@/components/Filters'
+import { GradeLabel } from '@/components/Labels'
 import { Decide, Figure, PageHead } from '@/components/PageHead'
 import { monthDay } from '@/lib/format'
 import { has3D, setGraphic, useGraphic } from '@/lib/look'
@@ -106,6 +107,13 @@ function CommonSettings({ saved, changes, spots, counts, onEdit, onSave, persona
   const over = (spot: { rate: number; share: number }, grade: keyof Rules) =>
     spot.rate >= rules[grade].rate && spot.share >= rules[grade].share
 
+  const gradeOf = (spot: { rate: number; share: number }) =>
+    over(spot, 'warning') ? 'warning' : over(spot, 'caution') ? 'caution' : null
+  const hits = {
+    warning: spots.filter((spot) => gradeOf(spot) === 'warning'),
+    caution: spots.filter((spot) => gradeOf(spot) === 'caution'),
+  }
+
   /** 숫자를 넣는 칸 하나 */
   const number = (key: Exclude<keyof Settings, 'bundle' | 'hour'>, unit?: string) => {
     const value = now[key]
@@ -147,43 +155,32 @@ function CommonSettings({ saved, changes, spots, counts, onEdit, onSave, persona
         title="비용이 얼마나 늘면 알릴지 정합니다."
         sub="저장하면 다음 탐지와 다음 요청서부터 씁니다."
       />
-      <div className="split even settings-layout">
+      <div className="settings-layout">
         <div>
           <section>
-            <h2>알림 기준</h2>
-            <table className="rule-table">
-              <thead>
-                <tr>
-                  <td />
-                  <th scope="col">증가율</th>
-                  <th scope="col">전체 증가액 중 비중</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr>
-                  <th scope="row">경고</th>
-                  <td>
-                    {number('warningRate', '%')}
-                    {problem('warningRate')}
-                  </td>
-                  <td>
-                    {number('warningShare', '%')}
-                    {problem('warningShare')}
-                  </td>
-                </tr>
-                <tr>
-                  <th scope="row">주의</th>
-                  <td>
-                    {number('cautionRate', '%')}
-                    {problem('cautionRate')}
-                  </td>
-                  <td>
-                    {number('cautionShare', '%')}
-                    {problem('cautionShare')}
-                  </td>
-                </tr>
-              </tbody>
-            </table>
+            <h2 className="sr-only">알림 기준</h2>
+            {(
+              [
+                ['warning', '경고', 'warningRate', 'warningShare'],
+                ['caution', '주의', 'cautionRate', 'cautionShare'],
+              ] as const
+            ).map(([grade, name, rateKey, shareKey]) => (
+              <div key={grade} className="rule-card">
+                <h3>
+                  <GradeLabel grade={grade} />
+                </h3>
+                <p>
+                  평소보다 {number(rateKey, '%')} 이상 늘고, 전체 증가액의 {number(shareKey, '%')}{' '}
+                  이상이면 {name}로 알립니다.
+                </p>
+                {problem(rateKey)}
+                {problem(shareKey)}
+                <p className="rule-hit">
+                  {wrong ? '저장된 기준이면' : '이 기준이면'} 오늘 <b>{hits[grade].length}건</b>
+                  {hits[grade].length > 0 && ` · ${hits[grade].map((spot) => spot.name).join(', ')}`}
+                </p>
+              </div>
+            ))}
             <div className="setting">
               <span>
                 {SETTING_NAME.limit}
@@ -193,51 +190,6 @@ function CommonSettings({ saved, changes, spots, counts, onEdit, onSave, persona
             </div>
             {problem('limit')}
           </section>
-        </div>
-        <div className="stay">
-          <Figure
-            title={wrong ? '입력 오류로 새 기준을 반영하지 못했습니다' : '이 기준이면 무엇을 알리나'}
-            note="점은 오늘 비용이 늘어난 곳입니다."
-          >
-            <RuleChart
-              rules={rules}
-              axisNames={{ rate: '증가율', share: '전체 증가액 중 비중' }}
-              spots={spots.map((spot) => ({
-                ...spot,
-                grade: over(spot, 'warning') ? 'warning' : over(spot, 'caution') ? 'caution' : null,
-              }))}
-            />
-          </Figure>
-          <table className="rows counts">
-            <caption className="sr-only">최근 28일에 알렸을 건수</caption>
-            <thead>
-              <tr>
-                <th scope="col">최근 28일에 알렸을 건수</th>
-                <th scope="col" className="n">
-                  지금 기준
-                </th>
-                <th scope="col" className="n">
-                  새 기준
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {(
-                [
-                  ['경고', 'warning'],
-                  ['주의', 'caution'],
-                ] as const
-              ).map(([name, key]) => (
-                <tr key={key}>
-                  <td>{name}</td>
-                  <td className="n">{counts.current[key]}건</td>
-                  <td className="n">
-                    <b>{counts.next[key]}건</b>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
         </div>
         <section>
           <h2>알리는 방법</h2>
@@ -278,8 +230,53 @@ function CommonSettings({ saved, changes, spots, counts, onEdit, onSave, persona
           </div>
           {problem('dueDays')}
         </section>
+        <div className="stay">
+          <Figure
+            title={wrong ? '입력 오류로 새 기준을 반영하지 못했습니다' : '이 기준이면 무엇을 알리나'}
+            note="점은 오늘 비용이 늘어난 곳입니다."
+          >
+            <RuleChart
+              rules={rules}
+              axisNames={{ rate: '증가율', share: '전체 증가액 중 비중' }}
+              spots={spots.map((spot) => ({
+                ...spot,
+                grade: gradeOf(spot),
+              }))}
+            />
+          </Figure>
+          <table className="rows counts">
+            <caption className="sr-only">최근 28일에 알렸을 건수</caption>
+            <thead>
+              <tr>
+                <th scope="col">최근 28일에 알렸을 건수</th>
+                <th scope="col" className="n">
+                  지금 기준
+                </th>
+                <th scope="col" className="n">
+                  새 기준
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {(
+                [
+                  ['경고', 'warning'],
+                  ['주의', 'caution'],
+                ] as const
+              ).map(([name, key]) => (
+                <tr key={key}>
+                  <td>{name}</td>
+                  <td className="n">{counts.current[key]}건</td>
+                  <td className="n">
+                    <b>{counts.next[key]}건</b>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </div>
-      <div className="split even">
+      <div className="settings-layout">
         <section>
           <h2>바꾼 기록</h2>
           {changes.length === 0 ? (

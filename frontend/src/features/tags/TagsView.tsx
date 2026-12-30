@@ -6,7 +6,9 @@ import { RankBars } from '@/components/charts/RankBars'
 import { ConfirmDialog } from '@/components/Dialog'
 import { DataTable } from '@/components/DataTable'
 import { RowLink } from '@/components/Filters'
-import { Decide, Figure, PageHead } from '@/components/PageHead'
+import { Decide, Figure } from '@/components/PageHead'
+import { SidePage } from '@/components/SidePage'
+import { Room } from '@/features/rooms/Room'
 import { teamName } from '@/lib/cost'
 import { cost, costChange, monthDay, rate } from '@/lib/format'
 
@@ -86,21 +88,23 @@ export function TagsView({ byCost, byLine, missing, assign, waiting }: Props) {
     )
   }
   return (
-    <>
-      <PageHead
-        metric="태그가 모두 붙은 비용"
-        big={rate(byCost)}
-        title={
-          missing.length === 0
-            ? '최근 28일 비용에 모두 태그가 있습니다.'
-            : `최근 28일 비용 가운데 ${cost(none)}에 태그가 없습니다.`
-        }
-        sub="태그는 비용에 붙이는 이름표입니다. 팀과 환경 이름표가 모두 있어야 붙은 것으로 셉니다."
-        figure={tagged}
-      />
+    <SidePage
+      className="tags-page"
+      metric="최근 28일의 비용"
+      title={missing.length === 0 ? '모두 태그가 있습니다.' : `${cost(none)}에 태그가 없습니다.`}
+      sub="태그는 비용에 붙이는 이름표입니다. 팀과 환경 이름표가 모두 있어야 붙은 것으로 셉니다."
+      picture={<Room kind="tags" data={{ assigned: missing.length === 0 }} />}
+      foot={
+        <p className="side-value huge">
+          <small>태그가 모두 붙은 비용</small>
+          <b>{rate(byCost)}</b>
+        </p>
+      }
+    >
       {waiting && <WaitingList rows={waiting} />}
       <Figure title="태그가 없는 비용">{table}</Figure>
-    </>
+      {tagged}
+    </SidePage>
   )
 }
 
@@ -173,20 +177,30 @@ function AssignTeam({
   )
   return (
     <>
-      <PageHead
-        metric={`${project} ${finding.service}, 최근 7일 비용`}
-        big={cost(finding.recent)}
-        title={
-          team
+      <SidePage
+        className="tags-page assign-page"
+        asName
+        metric="태그 없음"
+        title={`${project} ${finding.service}`}
+        sub={team ? teamName(team) : '확인 부서 미정'}
+        picture={<Room kind="tags" data={{ assigned: team !== null }} />}
+        foot={
+          <p className="side-value huge">
+            <small>최근 7일 비용</small>
+            <b>{cost(finding.recent)}</b>
+          </p>
+        }
+      >
+        <h1>
+          {team
             ? `${project} 비용의 확인 부서를 ${teamName(team)}으로 지정했습니다.`
-            : `${changed(finding.rate)} 누구에게 물어볼지 모릅니다.`
-        }
-        sub={
-          team
+            : `${changed(finding.rate)} 누구에게 물어볼지 모릅니다.`}
+        </h1>
+        <p className="lead">
+          {team
             ? '작성자에게 알렸습니다. 원래 태그와 태그가 모두 붙은 비율은 그대로입니다.'
-            : '팀 태그(비용에 붙이는 팀 이름표)가 비어 있습니다. 확인 부서를 지정하면 작성자가 요청서를 쓸 수 있습니다.'
-        }
-        figure={
+            : '팀 태그(비용에 붙이는 팀 이름표)가 비어 있습니다. 확인 부서를 지정하면 작성자가 요청서를 쓸 수 있습니다.'}
+        </p>
           <Figure
             title={picks ? '확인 부서 추천' : '확인 부서'}
             note={recommend ? '1순위가 점선 기준보다 낮으면 추천하지 않습니다.' : undefined}
@@ -263,8 +277,7 @@ function AssignTeam({
             )}
             {choosing && <div className="pick-action">{assignButton}</div>}
           </Figure>
-        }
-      />
+      </SidePage>
       {children}
       {team ? (
         <Decide text="이 지정은 이 건에만 쓰입니다.">

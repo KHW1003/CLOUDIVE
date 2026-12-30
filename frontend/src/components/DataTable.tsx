@@ -2,6 +2,8 @@ import type { ReactNode } from 'react'
 
 export type Column<Row> = {
   label: string
+  /** 머리 칸에 이름 말고 다른 것을 그릴 때 */
+  head?: ReactNode
   /** 숫자는 오른쪽에 맞춘다 */
   number?: boolean
   /** 휴대폰에서 첫 줄에 둘 값과 둘째 줄에 이어 적을 값 */
@@ -15,10 +17,13 @@ type Props<Row> = {
   columns: Column<Row>[]
   rows: Row[]
   rowKey: (row: Row) => string | number
+  /** 옆의 그림이 가리키는 줄과, 줄에 마우스나 초점이 왔을 때 */
+  marked?: string | number
+  onMark?: (key: string | number) => void
 }
 
 /** 휴대폰에서 열의 자리를 정한 표는 한 건을 짧게 모아 보여 준다 */
-export function DataTable<Row>({ caption, columns, rows, rowKey }: Props<Row>) {
+export function DataTable<Row>({ caption, columns, rows, rowKey, marked, onMark }: Props<Row>) {
   const compact = columns.some((column) => column.mobile !== undefined)
   return (
     <table className={compact ? 'data-table compact' : 'data-table'}>
@@ -32,14 +37,19 @@ export function DataTable<Row>({ caption, columns, rows, rowKey }: Props<Row>) {
               data-mobile={column.mobile}
               className={column.number ? 'number' : undefined}
             >
-              {column.label}
+              {column.head ?? column.label}
             </th>
           ))}
         </tr>
       </thead>
       <tbody>
         {rows.map((row) => (
-          <tr key={rowKey(row)}>
+          <tr
+            key={rowKey(row)}
+            className={marked === rowKey(row) ? 'marked' : undefined}
+            onPointerEnter={onMark && (() => onMark(rowKey(row)))}
+            onFocus={onMark && (() => onMark(rowKey(row)))}
+          >
             {columns.map((column) => (
               <td
                 key={column.label}

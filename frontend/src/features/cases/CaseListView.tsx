@@ -3,9 +3,10 @@ import { useId, useRef, useState } from 'react'
 import { DataTable } from '@/components/DataTable'
 import { RowLink, Search, Seg, Select } from '@/components/Filters'
 import { GradeLabel } from '@/components/Labels'
-import { Figure, PageHead } from '@/components/PageHead'
 import { Loading } from '@/components/PageState'
+import { SidePage } from '@/components/SidePage'
 import { TurnBoxes, type TurnRow } from '@/components/charts/TurnBoxes'
+import { Room } from '@/features/rooms/Room'
 import { CASE_STATUS, GRADE, type CaseKind, type CaseStatus, type Grade } from '@/lib/codes'
 import { teamName, type Place } from '@/lib/cost'
 import { cost, costChange, monthDay, rate } from '@/lib/format'
@@ -64,6 +65,21 @@ type Props = {
   page?: { now: number; last: number; onMove: (page: number) => void }
 }
 
+/** 평소 한 주와 최근 7일을 견주는 막대 두 개. 숫자는 옆 칸에 있다 */
+function Pair({ row }: { row: CaseRow }) {
+  const usual = row.recent - row.change
+  const most = Math.max(usual, row.recent) || 1
+  return (
+    <span className="pair" aria-hidden="true">
+      <i style={{ width: `${(usual / most) * 100}%` }} />
+      <i
+        className={row.kind === 'idle' ? '' : row.grade}
+        style={{ width: `${(row.recent / most) * 100}%` }}
+      />
+    </span>
+  )
+}
+
 export function CaseListView({
   query,
   onChange,
@@ -76,9 +92,14 @@ export function CaseListView({
 }: Props) {
   const [filtersOpen, setFiltersOpen] = useState(false)
   const [mineOnly, setMineOnly] = useState(false)
+  /** 왼쪽 그림이 가리키는 건 */
+  const [looked, setLooked] = useState<string | null>(null)
   // 여러 쪽이면 다른 쪽에 있는 내 건이 빠지므로 거르지 않는다
   const mine = mineOnly && !page
   const shown = mine ? rows.filter((row) => row.turn?.mine) : rows
+  const at = shown.find((row) => row.id === looked) ?? shown[0]
+  // 모니터는 다섯 대다. 그 뒤의 건을 보면 마지막 모니터에 띄운다
+  const monitors = at && shown.indexOf(at) > 4 ? [...shown.slice(0, 4), at] : shown.slice(0, 5)
   const filtersId = useId()
   const heading = useRef<HTMLHeadingElement>(null)
   // 쪽을 넘기면 목록의 처음으로 돌아간다
@@ -98,30 +119,61 @@ export function CaseListView({
   const filtered = filterCount > 0
   const stateLabel = { open: '끝나지 않은 건', closed: '끝난 건', all: '전체' }[query.state]
   return (
-    <>
-      <PageHead
-        metric="끝나지 않은 건"
-        big={
+    <SidePage
+      className="case-page"
+      metric="끝나지 않은 건"
+      title={
+        open.count === 0 ? (
+          '끝나지 않은 건이 없습니다.'
+        ) : open.warnings > 0 ? (
           <>
-            {open.count}
-            <small>건</small>
+            {open.count}건 가운데 <span>{open.warnings}건이 경고입니다.</span>
           </>
-        }
-        title={
-          open.count === 0
-            ? '끝나지 않은 건이 없습니다.'
-            : open.warnings > 0
-              ? `이 가운데 ${open.warnings}건이 경고입니다.`
-              : '경고는 없습니다.'
-        }
-        figure={
-          open.count > 0 && (
-            <Figure title="지금 누구 차례인가">
-              <TurnBoxes rows={open.turns} />
-            </Figure>
-          )
-        }
-      />
+        ) : (
+          <>
+            {open.count}건이 있고 <span>경고는 없습니다.</span>
+          </>
+        )
+      }
+      picture={
+        <Room
+          kind="list"
+          data={{
+            items: loading
+              ? []
+              : monitors.map((row) => ({
+                  id: row.id,
+                  grade: row.kind === 'idle' ? null : row.grade,
+                  usual: row.recent - row.change,
+                  recent: row.recent,
+                })),
+            pick: at?.id,
+          }}
+          onHover={(id) => id && setLooked(id)}
+          onPick={(id) => shown.find((row) => row.id === id)?.onOpen?.()}
+        />
+      }
+      foot={
+        at &&
+        !loading && (
+          <>
+            <p>
+              <b>
+                {at.project} {at.service}
+              </b>
+              <span>
+                {teamName(at.team)} · {CASE_STATUS[at.status]}
+              </span>
+            </p>
+            <p className={`side-value ${at.kind === 'idle' ? '' : at.grade}`}>
+              <small>{at.kind === 'idle' ? '최근 7일 비용' : '최근 7일 증가액'}</small>
+              <b>{at.kind === 'idle' ? cost(at.recent) : costChange(at.change)}</b>
+            </p>
+          </>
+        )
+      }
+    >
+      {open.count > 0 && <TurnBoxes rows={open.turns} />}
       <section className="case-list">
         <h2 ref={heading} tabIndex={-1}>
           건 목록
@@ -232,6 +284,8 @@ export function CaseListView({
             caption="건 목록"
             rows={shown}
             rowKey={(row) => row.id}
+            marked={at?.id}
+            onMark={(id) => setLooked(String(id))}
             columns={[
               {
                 label: '등급',
@@ -254,6 +308,11 @@ export function CaseListView({
                     </small>
                   </span>
                 ),
+              },
+              {
+                label: '평소와 최근 7일',
+                mobile: 'hidden',
+                cell: (row) => <Pair row={row} />,
               },
               {
                 label: '늘어난 비용',
@@ -320,6 +379,6 @@ export function CaseListView({
           </nav>
         )}
       </section>
-    </>
+    </SidePage>
   )
 }

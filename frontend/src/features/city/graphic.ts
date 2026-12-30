@@ -39,7 +39,7 @@ export function createGraphic(onReady: () => void) {
 
   function whole(pen: Pen, palette: Palette, building: Standing, most: number, view: View, focus: boolean, dim: boolean) {
     if (level === 'weak') {
-      drawBuilding(pen, palette, building, most, view, focus, 1 - air)
+      drawBuilding(pen, palette, building, most, view, focus, 1 - air, dark)
       if (dim) fade(pen, palette, building)
     } else if (level === 'middle' || broken) {
       drawMiddle(pen, palette, building, most, view, focus, dark, 1 - air)

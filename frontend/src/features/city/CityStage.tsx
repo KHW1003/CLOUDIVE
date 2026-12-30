@@ -1,4 +1,4 @@
-/** 비용 도시가 있는 첫 장면. 홈과 데이터 관리가 함께 쓴다 */
+/** 비용 도시가 있는 첫 장면. 왼쪽 위에 총액, 오른쪽 위에 할 일을 둔다. 홈과 데이터 관리가 함께 쓴다 */
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { Donut } from '@/components/charts/Donut'
 import { DataTable } from '@/components/DataTable'
@@ -36,6 +36,8 @@ function inOrder(places: CityPlace[]) {
 }
 
 const NO_TEAM = ''
+/** 견줄 비용이 없으면 null */
+const growth = (recent: number, average: number) => (average > 0 ? recent / average - 1 : null)
 /** 팀마다 더한 비용 */
 function byTeam(places: CityPlace[]) {
   return [...new Set(places.map((place) => place.team))].map((team) => {
@@ -44,7 +46,7 @@ function byTeam(places: CityPlace[]) {
       id: team ?? NO_TEAM,
       name: teamName(team),
       value: add(own, 'recent'),
-      change: add(own, 'recent') / add(own, 'average') - 1,
+      change: growth(add(own, 'recent'), add(own, 'average')) ?? undefined,
     }
   })
 }
@@ -135,26 +137,25 @@ export function CityStage({ days, picked, onPick, detail, children }: Props) {
   return (
     <section className="city-stage" aria-label="비용 도시">
       <div className="city-text" data-over-city>
-        {detail ?? (
-          <>
-            <p className="metric">{monthDay(day.date)}까지 7일 비용</p>
-            <strong className="big" style={vars({ '--long': cost(recent).length })}>
-              {cost(recent)}
-            </strong>
-            <p className="metric-rate">
-              지난 4주 평균보다 <b>{rateChange(recent / average - 1)}</b>
-            </p>
-            {back === 0 ? (
-              children
-            ) : (
-              <div className="acts">
-                <button type="button" className="small-button" onClick={() => setBack(0)}>
-                  기준일로 돌아가기
-                </button>
-              </div>
-            )}
-          </>
-        )}
+        <p className="metric">{monthDay(day.date)}까지 7일 비용</p>
+        <strong className="big" style={vars({ '--long': cost(recent).length })}>
+          {cost(recent)}
+        </strong>
+        <p className="metric-rate">
+          지난 4주 평균보다 <b>{rateChange(growth(recent, average))}</b>
+        </p>
+      </div>
+      <div className="city-task" data-over-city>
+        {detail ??
+          (back === 0 ? (
+            children
+          ) : (
+            <div className="acts">
+              <button type="button" className="small-button" onClick={() => setBack(0)}>
+                기준일로 돌아가기
+              </button>
+            </div>
+          ))}
       </div>
       {table ? (
         <div className="city-table">
@@ -170,7 +171,7 @@ export function CityStage({ days, picked, onPick, detail, children }: Props) {
               { label: '최근 7일', number: true, cell: (place) => cost(place.recent) },
               { label: '지난 4주 평균', number: true, cell: (place) => cost(place.average) },
               { label: '차이', number: true, cell: (place) => costChange(place.recent - place.average) },
-              { label: '비율', number: true, cell: (place) => rateChange(place.recent / place.average - 1) },
+              { label: '비율', number: true, cell: (place) => rateChange(growth(place.recent, place.average)) },
               { label: '등급', cell: (place) => place.grade && <GradeLabel grade={place.grade} /> },
             ]}
           />
@@ -178,6 +179,7 @@ export function CityStage({ days, picked, onPick, detail, children }: Props) {
       ) : (
         <CostCity places={places} most={most} picked={picked} onPick={onPick} pointed={pointed} tools={change}>
           <h2 className="city-name">
+            <Icon name="cube" />
             비용 도시 <small>높이는 최근 7일 비용입니다. 끌면 돌아갑니다.</small>
           </h2>
           <p className="city-key">

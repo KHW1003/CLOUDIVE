@@ -1,8 +1,11 @@
 /** S-06 요청서 목록 (F-06-12). 회신을 기다리는 것을 기한이 이른 순서로 먼저 보여 준다 */
+import { useState } from 'react'
 import { DataTable } from '@/components/DataTable'
 import { RowLink, Seg } from '@/components/Filters'
-import { Figure, PageHead } from '@/components/PageHead'
-import { DueChart } from '@/components/charts/DueChart'
+import { DueHead, DueTrack } from '@/components/charts/DueTrack'
+import { dueScale } from '@/components/charts/dueScale'
+import { SidePage } from '@/components/SidePage'
+import { Room } from '@/features/rooms/Room'
 import { CASE_STATUS, type CaseStatus } from '@/lib/codes'
 import { teamName, type Place } from '@/lib/cost'
 import { dueText } from '@/lib/date'
@@ -39,6 +42,16 @@ const inGroup = (group: RequestGroup, { status }: RequestRow) =>
   group === 'all' ||
   (GROUPS.find(({ value }) => value === group)!.has as readonly CaseStatus[]).includes(status)
 
+/** 기한까지 얼마나 남았는지. 회신을 기다리지 않으면 지금 단계를 적는다 */
+const dueState = (today: string, row: RequestRow) =>
+  inGroup('working', row)
+    ? dueText(today, row.dueDate!)
+    : inGroup('done', row)
+      ? '끝남'
+      : inGroup('replied', row)
+        ? '회신 옴'
+        : '보내기 전'
+
 type Props = {
   today: string
   rows: RequestRow[]
@@ -46,7 +59,12 @@ type Props = {
   onChange: (group: RequestGroup) => void
 }
 
+/** 우편함은 네 칸이다 */
+const BOXES = 4
+
 export function RequestListView({ today, rows, group, onChange }: Props) {
+  /** 왼쪽 그림이 가리키는 요청서 */
+  const [looked, setLooked] = useState<string | null>(null)
   const ordered = [...rows].sort((a, b) => {
     const dueA = inGroup('working', a) ? a.dueDate : null
     const dueB = inGroup('working', b) ? b.dueDate : null
@@ -60,39 +78,64 @@ export function RequestListView({ today, rows, group, onChange }: Props) {
   const waiting = ordered.filter((row) => inGroup('working', row))
   const late = waiting.filter((row) => row.dueDate! < today).length
   const shown = ordered.filter((row) => inGroup(group, row))
+  const at = shown.find((row) => row.id === looked) ?? shown[0]
+  const boxes =
+    at && shown.indexOf(at) >= BOXES
+      ? [...shown.slice(0, BOXES - 1), at]
+      : shown.slice(0, BOXES)
+  // 기준일을 아직 모르면 날짜 막대를 그리지 않는다
+  const scale = today ? dueScale(today, shown) : null
   return (
-    <>
-      <PageHead
-        metric="회신을 기다리는 요청서"
-        big={
+    <SidePage
+      className="requests-page"
+      metric="회신을 기다리는 요청서"
+      title={
+        waiting.length === 0 ? (
+          '기다리는 회신이 없습니다.'
+        ) : late > 0 ? (
           <>
-            {waiting.length}
-            <small>건</small>
+            {waiting.length}건 가운데 <span>{late}건이 기한을 넘겼습니다.</span>
           </>
-        }
-        title={
-          late > 0
-            ? `${late}건은 회신 기한이 지났습니다.`
-            : waiting.length > 0
-              ? '모두 회신 기한 안에 있습니다.'
-              : '기다리는 회신이 없습니다.'
-        }
-        figure={
-          waiting.length > 0 && (
-            <Figure title="언제까지 회신이 와야 하나">
-              <DueChart
-                today={today}
-                rows={waiting.map((row) => ({
-                  id: row.id,
-                  name: `${row.project} ${row.service}`,
-                  from: row.sentOn!,
-                  due: row.dueDate!,
-                }))}
-              />
-            </Figure>
-          )
-        }
-      />
+        ) : (
+          <>
+            {waiting.length}건이 있고 <span>모두 기한 안에 있습니다.</span>
+          </>
+        )
+      }
+      picture={
+        <Room
+          kind="requests"
+          data={{
+            items: boxes.map((row) => ({
+              id: row.id,
+              late: inGroup('working', row) && row.dueDate! < today,
+              closed: inGroup('done', row),
+            })),
+            pick: at?.id,
+          }}
+          onHover={(id) => id && setLooked(id)}
+          onPick={(id) => shown.find((row) => row.id === id)?.onOpen?.()}
+        />
+      }
+      foot={
+        at && (
+          <>
+            <p>
+              <b>
+                {at.project} {at.service}
+              </b>
+              <span>
+                {teamName(at.team)} · {CASE_STATUS[at.status]}
+              </span>
+            </p>
+            <p className={`side-value ${inGroup('working', at) && at.dueDate! < today ? 'warning' : ''}`}>
+              {at.dueDate && <small>회신 기한 {monthDay(at.dueDate)}</small>}
+              <b>{dueState(today, at)}</b>
+            </p>
+          </>
+        )
+      }
+    >
       <section className="request-list">
         <h2>요청서 목록</h2>
         <div className="tools">
@@ -116,6 +159,8 @@ export function RequestListView({ today, rows, group, onChange }: Props) {
             caption="요청서 목록"
             rows={shown}
             rowKey={(row) => row.id}
+            marked={at?.id}
+            onMark={(id) => setLooked(String(id))}
             columns={[
               {
                 label: '요청서',
@@ -139,6 +184,23 @@ export function RequestListView({ today, rows, group, onChange }: Props) {
                   </span>
                 ),
               },
+              ...(scale
+                ? [
+                    {
+                      label: '보낸 날부터 기한까지',
+                      mobile: 'hidden' as const,
+                      head: <DueHead scale={scale} />,
+                      cell: (row: RequestRow) => (
+                        <DueTrack
+                          scale={scale}
+                          from={row.sentOn}
+                          due={row.dueDate}
+                          done={!inGroup('working', row)}
+                        />
+                      ),
+                    },
+                  ]
+                : []),
               {
                 label: '회신 기한',
                 mobile: 'value',
@@ -162,7 +224,12 @@ export function RequestListView({ today, rows, group, onChange }: Props) {
             ]}
           />
         )}
+        {shown.some((row) => row.sentOn) && (
+          <p className="note due-note">
+            막대는 보낸 날부터 회신 기한까지입니다. 빨간 부분은 기한을 넘긴 날입니다.
+          </p>
+        )}
       </section>
-    </>
+    </SidePage>
   )
 }

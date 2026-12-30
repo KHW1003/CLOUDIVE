@@ -5,26 +5,10 @@ import { Navigate, useLocation, useNavigate, useSearchParams } from 'react-route
 import { api, take, type Schema } from '@/api/client'
 import { QueryView } from '@/components/PageState'
 import { useMe } from '@/features/auth/useMe'
-import { CASE_KIND, CASE_STATUS, GRADE, ROLE, type CaseStatus, type Grade, type Role } from '@/lib/codes'
+import { CASE_KIND, CASE_STATUS, GRADE, ROLE, type Grade, type Role } from '@/lib/codes'
 import { CaseListView, type CaseQuery } from './CaseListView'
+import { TURN, whose } from './turn'
 
-/** 지금 누가 할 차례인지. 끝났으면 null (명세서 3장) */
-const TURN: Record<CaseStatus, Role | null> = {
-  new: 'writer',
-  checked: 'writer',
-  team_wait: 'admin',
-  drafting: 'writer',
-  approval_wait: 'approver',
-  author_check: 'writer',
-  rejected: 'writer',
-  delivered: 'receiver',
-  in_progress: 'receiver',
-  done_reply: 'writer',
-  unable_reply: 'writer',
-  canceled: 'writer',
-  closed: null,
-  dismissed: null,
-}
 /** 찾는 글자를 다 칠 때까지 기다리는 시간(밀리초) */
 const TYPING = 300
 /** 이 화면이 스스로 바꾼 주소라는 표시 */
@@ -72,11 +56,6 @@ const toSearch = (query: CaseQuery, teams: Schema['NamedRef'][], page = 1) =>
       ([name, value]) => (value === undefined ? [] : [[name, String(value)]]),
     ),
   )
-
-const whose = (status: CaseStatus, role: Role | undefined) => {
-  const who = TURN[status]
-  return who && { label: who === role ? '내 차례' : `${ROLE[who]} 차례`, mine: who === role }
-}
 
 /** 건수만큼 네모를 만든다. 안 쓰는 곳은 등급 대신 null */
 const boxes = ({ status, kind, grade, count }: Schema['OpenCount']) =>

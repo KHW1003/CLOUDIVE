@@ -146,20 +146,20 @@
   }
   .donut ul.single-legend li b { grid-column: 3; }
 }
-:is(.cost-head + .split, .report-paper) .single-legend li span[title] {
+:is(.cost-page .split, .report-paper) .single-legend li span[title] {
   overflow: visible;
   overflow-wrap: anywhere;
   text-overflow: clip;
   white-space: normal;
 }
-:is(.cost-head + .split, .report-paper) .single-legend:not(:has(small)) {
+:is(.cost-page .split, .report-paper) .single-legend:not(:has(small)) {
   column-gap: 6px;
 }
 @container legend (min-width: 180px) {
-  :is(.cost-head + .split, .report-paper) .single-legend:not(:has(small)) li span[title] {
+  :is(.cost-page .split, .report-paper) .single-legend:not(:has(small)) li span[title] {
     grid-column: 2;
   }
-  :is(.cost-head + .split, .report-paper) .single-legend:not(:has(small)) li em {
+  :is(.cost-page .split, .report-paper) .single-legend:not(:has(small)) li em {
     padding-inline-start: 10px;
   }
 }
@@ -334,13 +334,13 @@
   word-break: keep-all;
 }
 @media screen and (max-width: 700px) {
-  .cost-head .figure:has(> .day-bars) > figcaption { margin-bottom: 4px; }
-  .cost-head .day-bars { padding-bottom: 6px; }
-  .cost-head .day-bars .plot { gap: 0; }
-  .cost-head .day-bars .plot > button { min-width: 0; height: 100%; padding: 0; }
-  .cost-head .day-bars .plot > button:focus-visible { outline-offset: -2px; }
-  .cost-head .day-bars .column { margin-inline: .5px; }
-  .cost-head .day-bars .tip {
+  .cost-page .side .figure:has(> .day-bars) > figcaption { margin-bottom: 4px; }
+  .cost-page .side .day-bars { padding-bottom: 6px; }
+  .cost-page .side .day-bars .plot { gap: 0; }
+  .cost-page .side .day-bars .plot > button { min-width: 0; height: 100%; padding: 0; }
+  .cost-page .side .day-bars .plot > button:focus-visible { outline-offset: -2px; }
+  .cost-page .side .day-bars .column { margin-inline: .5px; }
+  .cost-page .side .day-bars .tip {
     --tip-offset: -2px;
     box-sizing: border-box;
     max-width: 95%;
@@ -429,12 +429,12 @@
   .heat-row { grid-template-columns: 58px minmax(0, 1fr); font-size: 13px; }
   .heat-row > div { gap: 1px; }
   .heat-row button { height: 40px; touch-action: pan-y; }
-  .cost-head + .split .heat-now {
+  .cost-page .split .heat-now {
     display: block;
     min-height: 1.5em;
     line-height: 1.5;
   }
-  .cost-head + .split .heat-hint {
+  .cost-page .split .heat-hint {
     display: inline;
     color: var(--muted);
     font-size: 13px;

@@ -7,6 +7,7 @@ import {
   drawBeam,
   drawBlock,
   drawGround,
+  drawShadows,
   fitCity,
   floorOf,
   isInside,
@@ -31,6 +32,7 @@ import { createGraphic } from './graphic'
 import type { GuardModel } from './guard'
 import { GUARD } from './size'
 import { createPatrol, type Patrol } from './patrol'
+import { createProps } from './props'
 import { planCity, roadsOf, type Block, type Land, type Roads } from './plan'
 
 export type CityPlace = Place & Building
@@ -116,6 +118,10 @@ export function createCity(box: HTMLElement, options: Options) {
   let hovered: string | null = null
   /** 아래 표에서 가리킨 팀. undefined 면 없음 */
   let pointed: string | null | undefined
+  /** 나무, 잔디, 연못과 오리 */
+  const props = createProps()
+  /** 오리가 비켜 가는 이름표 자리 */
+  let signs: Area[] = []
   let drag: { x: number; turn: number; moved: boolean; last: number; at: number; speed: number } | null = null
   let areas: Area[] = []
   const lastEdge = new WeakMap<HTMLElement, number>()
@@ -173,7 +179,8 @@ export function createCity(box: HTMLElement, options: Options) {
     // 가운데에 걸친 회전 버튼은 도시 아래에 있으므로 옆 너비로 세지 않는다
     const sides = areas.filter(({ left, right }) => right < width / 2 || left > width / 2)
     const beside = Math.max(0, ...sides.map((area) => Math.min(area.right, width - area.left)))
-    fit = fitCity(land, { width, height, side: beside ? beside - 6 : width < PHONE ? 8 : 40 })
+    fit = fitCity(land, { width, height, side: beside ? beside - 6 : width < PHONE ? 8 : 40, tallest: width < PHONE ? undefined : parseFloat(getComputedStyle(box).maxHeight) || undefined })
+    props.plan(land, fit)
     box.style.setProperty('--need', `${fit.need}px`)
     // 자리가 아직 없으면 그리지 않는다. 높이가 생기면 다시 불린다
     if (!height) return void (size = { width: 0, height: 0, dpr })
@@ -206,6 +213,7 @@ export function createCity(box: HTMLElement, options: Options) {
       blocks,
       (cell) => hiddenAt(view.at(cell), grown),
       ({ i, j }) => i * view.u.y + j * view.v.y > 6 * fit.scale,
+      props.water(),
     )
   }
   function hiddenAt(at: Point, buildings: Standing[]) {
@@ -251,20 +259,32 @@ export function createCity(box: HTMLElement, options: Options) {
     const active = hovered ?? picked
     const teamOf = (id: string) => places.find((place) => place.id === id)?.team
     const team = pointed !== undefined ? pointed : active ? teamOf(active) : undefined
-    for (const block of blocks) drawBlock(stillPen, palette, block, view, block.team === team)
+    const dark = look.read().theme === 'dark'
+    props.ground(stillPen, view, size.dpr, team, false)
+    for (const block of blocks) drawBlock(stillPen, palette, block, view, block.team === team, dark)
+    props.ground(stillPen, view, size.dpr, team, true)
     // 이름표는 움직이는 동안에도 제자리에 있게, 다 자란 높이로 자리를 정한다
     const settled = standUp(blocks, values, most, view)
     standing = swinging ? standUp(blocks, swung(swinging), most, view) : settled
     graphic.prepare(standing, most, view, size.dpr, grow !== null || swinging !== null, air)
-    for (const building of standing) {
+    drawShadows(stillPen, standing, view, dark)
+    props.sort(standing, view)
+    for (const [n, building] of standing.entries()) {
+      props.draw(stillPen, n, team)
       // 한 팀을 볼 때는 다른 팀을 흐리게 한다
       const dim = team !== undefined && teamOf(building.id) !== team
       graphic.draw(stillPen, palette, building, most, view, building.id === active, dim)
     }
+    props.draw(stillPen, standing.length, team)
     for (const block of blocks) {
       element('team', String(block.team))?.classList.toggle('on', block.team === team)
     }
-    placeNames(settled, placeLabels(settled))
+    const labels = placeLabels(settled)
+    const kept = labels.taken.length - props.areas(view).length
+    const spare = labels.taken.length
+    placeNames(settled, labels)
+    // 오리는 도시 위에 놓인 이름표만 비켜 간다
+    signs = [...labels.taken.slice(areas.length, kept), ...labels.taken.slice(spare)]
     placeHits()
     wake()
     if (!moving()) paintGuard()
@@ -589,6 +609,7 @@ export function createCity(box: HTMLElement, options: Options) {
         { x: from.x + side, y, from },
       ], layout, palette[grade])
     }
+    layout.taken.push(...props.areas(view))
     return layout
   }
 
@@ -624,6 +645,7 @@ export function createCity(box: HTMLElement, options: Options) {
     livePen.drawImage(picture, at.x - w / 2, at.y - h + GUARD.foot * unit, w, h)
 
     livePen.globalAlpha = 1
+    props.cover(livePen, at, view)
 
     // 앞에 있는 건물에 가린 부분을 지우면 아래 장의 건물이 보인다
     livePen.globalCompositeOperation = 'destination-out'
@@ -643,6 +665,7 @@ export function createCity(box: HTMLElement, options: Options) {
       }
     }
     livePen.globalCompositeOperation = 'source-over'
+    props.swim(livePen, standing, view, at, time, size.dpr, signs)
 
     for (const { id, left } of marks) {
       const building = standing.find((item) => item.id === id)
@@ -837,12 +860,14 @@ export function createCity(box: HTMLElement, options: Options) {
     const { theme } = look.read()
     palette = readPalette(document.documentElement)
     model?.setDark(theme === 'dark')
+    props.setDark(theme === 'dark')
     groundDirty = true
     sleep()
     if (!moving()) patrol?.stand(picked ?? undefined)
     paint()
   }
   palette = readPalette(document.documentElement)
+  props.setDark(look.read().theme === 'dark')
   const offLook = look.subscribe(recolor)
   const resized = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure)
   if (resized) resized.observe(box)
@@ -876,7 +901,7 @@ export function createCity(box: HTMLElement, options: Options) {
       for (const place of places) {
         if (!place.grade) continue
         const heading = element('label', place.id)?.querySelector('b')
-        if (heading) heading.dataset.rate = rateChange(place.recent / place.average - 1)
+        if (heading) heading.dataset.rate = place.average > 0 ? rateChange(place.recent / place.average - 1) : '새 비용'
       }
       grow = { from: first ? new Map(next.map((place) => [place.id, { ...place, recent: place.average }])) : values, start: performance.now() }
       if (first) values = grow.from
@@ -913,6 +938,7 @@ export function createCity(box: HTMLElement, options: Options) {
       else window.removeEventListener('resize', measure)
       seen?.disconnect()
       document.removeEventListener('visibilitychange', onHidden)
+      props.destroy()
       model?.destroy()
       graphic.destroy()
     },

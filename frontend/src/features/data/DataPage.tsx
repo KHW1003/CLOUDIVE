@@ -1,8 +1,12 @@
 /** S-11 데이터 관리 (담당 목산, 기준일은 해원) */
 import { useQuery } from '@tanstack/react-query'
+import { useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router'
 import { api, take, type Schema } from '@/api/client'
 import { QueryView } from '@/components/PageState'
+import { CityStage } from '@/features/city/CityStage'
+import { toCityDay, useOpenCases, useWeeks } from '@/features/city/live'
+import { PlaceDetail } from '@/features/city/PlaceDetail'
 import { DATA_KIND, QUALITY_CHECK, RUN_STATUS } from '@/lib/codes'
 import { cost, costChange, dateTime, monthDay } from '@/lib/format'
 import { DataView, type CheckedFile, type QualityCheck } from './DataView'
@@ -51,6 +55,36 @@ function toFacts(status: Status) {
   ]
 }
 
+/** 도시를 그릴 비용이 아직 없으면 글만 보여 준다 */
+function DataCity(props: { baseDate: string; firstDate: string | null; headline: ReactNode }) {
+  const { baseDate, firstDate, headline } = props
+  const [picked, setPicked] = useState<string | null>(null)
+  const { last, before } = useWeeks(baseDate, firstDate ?? baseDate)
+  const cases = useOpenCases()
+  const days = last.data
+    ? [...before, last.data].map((week) => toCityDay(week, cases.data?.items ?? []))
+    : []
+  const place = days.at(-1)?.places.find((at) => at.id === picked)
+  if (!days.at(-1)?.places.length)
+    return (
+      <header className="page-head">
+        <div>{headline}</div>
+      </header>
+    )
+  return (
+    <CityStage
+      days={days}
+      picked={place ? picked : null}
+      onPick={setPicked}
+      detail={
+        place && <PlaceDetail usage={{ ...place, since: null }} onClose={() => setPicked(null)} />
+      }
+    >
+      {headline}
+    </CityStage>
+  )
+}
+
 export function DataPage() {
   const navigate = useNavigate()
   const status = useQuery({
@@ -62,7 +96,7 @@ export function DataPage() {
       {(data) => {
         const noTeam = data.detection?.no_team ?? 0
         return (
-          // 해원: 비용 도시(/api/city)와 다음 날, 되돌리기 API 가 생기면 city, onNextDay, onReset 에 잇는다
+          // 다음 날과 되돌리기는 onNextDay, onReset 에 잇는다 (해원)
           <DataView
             baseDate={data.base_date}
             found={data.detection?.found ?? null}
@@ -72,9 +106,7 @@ export function DataPage() {
             files={toFiles(data)}
             facts={toFacts(data)}
             city={(headline) => (
-              <header className="page-head">
-                <div>{headline}</div>
-              </header>
+              <DataCity baseDate={data.base_date} firstDate={data.first_date} headline={headline} />
             )}
             onTags={noTeam > 0 ? () => void navigate('/tags') : undefined}
           />

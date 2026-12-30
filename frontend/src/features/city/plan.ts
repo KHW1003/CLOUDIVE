@@ -75,6 +75,8 @@ export function roadsOf(
   hidden: (at: Cell) => number = () => 0,
   /** 그쪽으로 한 칸 가면 화면 앞으로 나오는지 */
   isFront: (way: Cell) => boolean = ({ i, j }) => i + j > 0,
+  /** 연못이 있어 지나갈 수 없는 칸. "i,j" 로 적는다 */
+  water: ReadonlySet<string> = new Set(),
 ) {
   const plots = blocks.flatMap((block) => block.plots)
   const built = new Set(plots.map((plot) => key(plot.cell)))
@@ -83,7 +85,7 @@ export function roadsOf(
       [-1, 0, 1].flatMap((i) => [-1, 0, 1].map((j) => key(cell(at.i + i, at.j + j)))),
     ),
   )
-  const isRoad = (at: Cell) => roads.has(key(at)) && !built.has(key(at))
+  const isRoad = (at: Cell) => roads.has(key(at)) && !built.has(key(at)) && !water.has(key(at))
 
   const memo = new Map<string, number>()
   const cover = (at: Cell) => {

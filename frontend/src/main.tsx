@@ -10,6 +10,7 @@ import './styles/charts.css'
 import './styles/city.css'
 import './styles/pages.css'
 import './styles/lists.css'
+import './styles/rooms.css'
 import { queryClient } from './api/queryClient'
 import { router } from './app/routes'
 

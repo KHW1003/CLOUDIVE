@@ -8,9 +8,9 @@
   .page-head h1 { font-size: clamp(27px, 2.5vw, 34px); font-weight: 720; }
 }
 .lead { margin-top: 10px; max-width: 40em; color: var(--secondary); font-size: 17px; }
-.city-text .check-headline { line-height: 1.3; word-break: keep-all; }
+.city-task .check-headline { line-height: 1.3; word-break: keep-all; }
 @media (max-width: 700px) {
-  .city-text .check-headline { margin-top: 14px; font-size: 22px; }
+  .city-task .check-headline { margin-top: 14px; font-size: 22px; }
 }
 .big small { font-size: .32em; letter-spacing: 0; vertical-align: .42em; margin-right: .16em; }
 .big .warning { color: var(--warning); }
@@ -114,20 +114,14 @@ button.item:hover { background: var(--hover); box-shadow: -14px 0 var(--hover), 
 .figures dd { font-size: 27px; font-weight: 560; letter-spacing: -.045em; }
 
 /* 조사 근거 */
-.case-overview { row-gap: inherit; }
 @media print, (min-width: 701px) {
   .case-overview .figures { grid-column: 1 / -1; order: 1; }
-}
-@media print, (min-width: 1101px) {
-  .case-overview .page-head.two { row-gap: inherit; }
 }
 @media screen and (min-width: 701px) and (max-width: 1100px) {
   .case-overview .figures { margin-top: 20px; }
 }
 @media screen and (min-width: 1101px) {
-  .case-overview .page-head .big { font-size: 64px; line-height: 1.1; }
   .case-overview .big small { font-size: .46em; vertical-align: .32em; }
-  .case-overview .page-head h1 { font-size: 40px; line-height: 1.3; word-break: keep-all; text-wrap: balance; }
 }
 .case-meta {
   display: flex;
@@ -531,7 +525,7 @@ main .inbox-reply.delivered .answer > h2 {
 .cost-filters { margin: 28px 0 0; }
 .cost-filters :is(.date, .range) { margin-left: 0; }
 .cost-filters .date { display: flex; align-items: center; gap: 8px; white-space: nowrap; }
-.cost-head .page-head { padding-top: 28px; }
+.cost-page .side-head { padding-top: 28px; }
 .cost-groups { padding-top: 14px; border-top: 1px solid var(--ink); }
 .cost-groups h2 { font-size: 18px; }
 .seg { display: flex; border: 1px solid var(--line-strong); border-radius: var(--round); }
@@ -672,16 +666,6 @@ main .inbox-reply.delivered .answer > h2 {
   .figures > div:nth-child(n+3) { border-top: 1px solid var(--line); }
   .figures dd { font-size: 23px; }
   .case-meta { gap: 4px 12px; font-size: 14px; }
-  .page-head.two:has(.case-meta) { padding-top: 16px; gap: 18px; }
-  .page-head:has(.case-meta) .big { margin: 4px 0 0; font-size: 48px; line-height: 1.1; }
-  .page-head .case-meta { margin-bottom: 4px; }
-  .page-head:has(.case-meta) .big + h1 { margin-top: 8px; font-size: 21px; line-height: 1.3; }
-  .page-head:has(.case-meta) .lead { margin-top: 6px; font-size: 15px; line-height: 1.45; }
-  .page-head:has(.case-meta) .figure { padding-top: 10px; }
-  .page-head:has(.case-meta) .figure > figcaption { margin-bottom: 8px; }
-  .page-head:has(.case-meta) .plot { height: clamp(116px, calc(40svh - 150px), 168px); }
-  .page-head:has(.case-meta) .plot .end { margin-bottom: 7px; font-size: 14px; }
-  .page-head:has(.case-meta) .usual-line span { top: 4px; font-size: 13px; }
   .evidence-line { grid-template-columns: minmax(0, 1fr) auto; gap: 4px 8px; }
   .evidence-line strong { grid-column: 1; }
   .evidence-text { grid-column: 1; }
@@ -838,7 +822,7 @@ main .inbox-reply.delivered .answer > h2 {
   .cost-filters .date { gap: 4px; font-size: 14px; }
   .cost-filters input[type=date] { min-width: 0; padding: 0 4px; font-size: 14px; }
   .cost-filters .range { flex: 1; font-size: 14px; }
-  .cost-head .page-head { padding-top: 24px; }
+  .cost-page .side-head { padding-top: 24px; }
   .cost-groups { gap: 10px; }
   .cost-groups .seg { flex: 0 1 auto; }
   .cost-groups .seg button { padding: 0 7px; font-size: 14px; white-space: nowrap; }
@@ -884,15 +868,6 @@ main .inbox-reply.delivered .answer > h2 {
   .case-overview .figures > div { padding-block: 4px; }
   .case-overview .figures dd { font-size: 20px; }
   .case-overview .figures dd svg { width: 24px; height: 24px; }
-  .page-head.two:has(.case-meta) { padding-top: 8px; gap: 10px; }
-  .page-head:has(.case-meta) :has(+ .big) { font-size: 14px; line-height: 1.35; }
-  .page-head:has(.case-meta) .big { margin-top: 2px; font-size: 36px; }
-  .page-head .case-meta { margin-bottom: 2px; font-size: 13px; line-height: 1.4; }
-  .page-head:has(.case-meta) .big + h1 { margin-top: 4px; font-size: 20px; }
-  .page-head:has(.case-meta) .lead { margin-top: 4px; font-size: 14px; }
-  .page-head:has(.case-meta) .figure { padding-top: 6px; }
-  .page-head:has(.case-meta) .figure > figcaption { margin-bottom: 4px; }
-  .page-head:has(.case-meta) .axis { margin-top: 4px; }
 }
 /* 요청서 작성, 승인, 회신 확인 */
 .request-reply {
@@ -909,10 +884,7 @@ main .inbox-reply.delivered .answer > h2 {
   overflow-wrap: anywhere;
 }
 @media screen {
-  main:has(> .request-sheet) > .page-head { padding-top: 30px; }
-  main:has(> .request-sheet) > .page-head .lead { margin-top: 6px; }
-  main:has(> .request-sheet) > .page-head .lead:empty { display: none; }
-  main > .request-sheet, main > .request-reply { margin-top: -32px; }
+  main > .request-reply { margin-top: -32px; }
   .request-sheet .letter { padding-top: 12px; }
   .request-sheet .letter-top { align-items: center; gap: 6px 16px; }
   .request-sheet .letter h2 { margin: 6px 0; padding-bottom: 5px; font-size: 23px; }
@@ -1032,13 +1004,6 @@ main .inbox-reply.delivered .answer > h2 {
 }
 .page-head .request-reply.inbox-sent { margin-top: 14px; }
 @media screen and (max-width: 700px) {
-  main:has(> .request-sheet) > .page-head { padding-top: 16px; }
-  main:has(> .request-sheet) > .page-head h1 { font-size: 22px; line-height: 1.3; }
-  main:has(> .request-sheet) > .page-head .lead {
-    margin-top: 4px;
-    font-size: 15px;
-    line-height: 1.45;
-  }
   .request-reply { padding-left: 12px; font-size: 20px; line-height: 1.5; }
   .request-sheet .letter { padding-top: 10px; }
   .request-sheet .letter-top { gap: 4px 12px; }
@@ -1066,7 +1031,7 @@ main .inbox-reply.delivered .answer > h2 {
 }
 @media print {
   @page { size: A4; margin: 13mm; }
-  .top, .decide, #toast, .tabbar, .numbers, .report-month { display: none !important; }
+  .top, .menu, .decide, #toast, .tabbar, .numbers, .report-month { display: none !important; }
   * { print-color-adjust: exact; }
   html, body, .product { min-height: 0; background: var(--surface); color: var(--ink); }
   body { font-size: 12px; }

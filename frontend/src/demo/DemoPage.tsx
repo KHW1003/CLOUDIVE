@@ -9,9 +9,9 @@ import {
 } from 'react'
 import { useNavigate } from 'react-router'
 import { Frame } from '@/app/Frame'
-import { menuFor } from '@/app/menu'
+import { menuFor, startsGroup } from '@/app/menu'
 import { TabBar } from '@/app/TabBar'
-import { Brand } from '@/components/Icon'
+import { Brand, Icon } from '@/components/Icon'
 import { hideToast, showToast } from '@/components/toastStore'
 import { Bell } from '@/features/notices/Bell'
 import type { Role } from '@/lib/codes'
@@ -168,8 +168,16 @@ export function DemoPage() {
             }
             menu={menu
               .filter(({ path }) => path !== '/settings')
-              .map(({ path, label }) => (
-                <span key={path}>{link(path, label)}</span>
+              .map(({ path, label, icon }, i, shown) => (
+                <span key={path} className={startsGroup(shown, i) ? 'apart' : undefined}>
+                  {link(
+                    path,
+                    <>
+                      <Icon name={icon} />
+                      {label}
+                    </>,
+                  )}
+                </span>
               ))}
             basis={`가상 데이터, ${monthDayWeek(day)} 기준`}
             tools={
@@ -182,6 +190,10 @@ export function DemoPage() {
                 >
                   <Bell unread={unreadOf(story)} />
                 </button>
+                <button type="button" className="theme gear" onClick={() => go('settings')}>
+                  <Icon name="settings" />
+                  설정
+                </button>
                 <ThemeButton />
               </>
             }
@@ -189,9 +201,6 @@ export function DemoPage() {
               ...person,
               list: (
                 <>
-                  <button type="button" onClick={() => go('settings')}>
-                    설정
-                  </button>
                   <p>다른 출입증으로 보기</p>
                   {(Object.keys(PEOPLE) as Role[]).map((key) => (
                     <button

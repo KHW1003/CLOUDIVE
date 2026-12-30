@@ -10,7 +10,7 @@ type Props = {
   team: string
   baseDate: string
   /** 최근 7일과 지난 4주 평균 */
-  week: Measure
+  week: Omit<Measure, 'rate'> & { rate: number | null }
   days: DayCost[]
   /** 우리 팀이 비용을 쓴 프로젝트와 서비스 */
   slices: Slice[]
@@ -24,7 +24,11 @@ export function TeamHomeView({ team, baseDate, week, days, slices, todos }: Prop
       <PageHead
         metric={`${monthDay(baseDate)}까지 7일 동안 ${team}이 쓴 비용`}
         big={cost(week.recent)}
-        title={`평소보다 ${rate(Math.abs(week.rate))} ${more ? '많습니다' : '적습니다'}.`}
+        title={
+          week.rate === null
+            ? '지난 4주에는 쓴 비용이 없습니다.'
+            : `평소보다 ${rate(Math.abs(week.rate))} ${more ? '많습니다' : '적습니다'}.`
+        }
         sub={`지난 4주 평균은 한 주에 ${cost(week.average)}입니다.`}
         figure={
           <Figure title="최근 4주의 하루 비용">

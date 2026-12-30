@@ -197,73 +197,6 @@
 .turns .key i { width: 14px; height: 14px; }
 
 /* 보낸 날부터 회신 기한까지, 기한을 넘긴 날은 점선 */
-.due-chart {
-  --due-columns: minmax(0, 30%) minmax(0, 1fr) 7em;
-  font-size: 15px;
-}
-.due-chart > p, .due-chart li {
-  display: grid;
-  grid-template-columns: var(--due-columns);
-  column-gap: 20px;
-  align-items: center;
-}
-.due-chart > p > span {
-  position: relative;
-  grid-column: 2;
-  height: 36px;
-}
-.due-chart > p b {
-  position: absolute;
-  left: var(--today);
-  translate: -50% 0;
-  font-size: 14px;
-  font-weight: 680;
-  white-space: nowrap;
-}
-.due-chart > p > span::after,
-.due-chart .track::before {
-  content: "";
-  position: absolute;
-  inset: 0 auto 0 var(--today);
-  width: 1px;
-  background: var(--line-strong);
-}
-.due-chart > p > span::after { top: 25px; background: var(--ink); }
-.due-chart li {
-  min-height: 60px;
-  border-bottom: 1px solid var(--fine);
-}
-.due-chart li > span:first-child {
-  padding-block: 10px;
-  color: var(--secondary);
-  overflow-wrap: anywhere;
-}
-.due-chart li > span:last-child {
-  padding-block: 8px;
-  text-align: right;
-  line-height: 1.45;
-}
-.due-chart li b { font-weight: 550; }
-.due-chart li small { display: block; color: var(--muted); font-size: 13px; }
-.due-chart .late b { font-weight: 750; }
-.due-chart .track { position: relative; align-self: stretch; }
-.due-chart .track i {
-  position: absolute;
-  top: 50%;
-  translate: 0 -50%;
-}
-.due-chart .track i:first-child { height: 5px; background: var(--bar-more); }
-.due-chart .track .over-due { border-top: 2px dashed var(--ink); }
-.due-chart .track .end {
-  right: auto;
-  width: 11px;
-  height: 11px;
-  margin: 0;
-  border: 2px solid var(--ink);
-  background: var(--bg);
-  translate: -50% -50%;
-}
-.due-chart .late .end { background: var(--ink); }
 
 @media screen and (width > 700px) {
   .request-list .two-lines small.past-due {
@@ -275,45 +208,6 @@
 
 @media screen and (min-width: 960px) {
   main:has(> .request-list) { row-gap: 20px; }
-  .page-head:has(+ .request-list) {
-    padding-top: 20px;
-    align-items: center;
-  }
-  .page-head:has(+ .request-list) .big {
-    margin-top: 2px;
-    font-size: clamp(44px, 4vw, 56px);
-    line-height: 1.05;
-  }
-  .page-head:has(+ .request-list) .big + h1 {
-    margin-top: 6px;
-    font-size: 24px;
-    line-height: 1.35;
-  }
-  .page-head:has(+ .request-list) .figure { padding-top: 8px; }
-  main .page-head:has(+ .request-list) .figure > figcaption {
-    margin-bottom: 4px;
-    font-size: 16px;
-  }
-  .page-head:has(+ .request-list) .due-chart {
-    --due-columns: minmax(0, 30%) minmax(0, 1fr) 8.5em;
-    font-size: 14px;
-  }
-  .page-head:has(+ .request-list) .due-chart :is(p, li) { column-gap: 16px; }
-  .page-head:has(+ .request-list) .due-chart > p > span { height: 28px; }
-  .page-head:has(+ .request-list) .due-chart > p > span::after { top: 22px; }
-  .page-head:has(+ .request-list) .due-chart li { min-height: 34px; }
-  .page-head:has(+ .request-list) .due-chart li > span:first-child {
-    padding-block: 4px;
-    line-height: 1.4;
-  }
-  .page-head:has(+ .request-list) .due-chart li > span:last-child {
-    display: flex;
-    justify-content: flex-end;
-    align-items: baseline;
-    gap: 10px;
-    padding-block: 4px;
-    white-space: nowrap;
-  }
   main .request-list > h2 { padding-top: 12px; margin-bottom: 10px; }
   .request-list .tools { margin-bottom: 10px; }
 }
@@ -448,30 +342,6 @@ section:has(.setting) .field-error, .login-page .field-error {
   font-weight: 600;
 }
 section:has(.setting) .field-error { margin-top: 8px; }
-
-.rule-table { table-layout: fixed; }
-.rule-table thead td { width: 20%; }
-.rule-table thead :is(th, td) {
-  padding-bottom: 10px;
-  border-bottom: 1px solid var(--ink);
-  color: var(--muted);
-  font-size: 14px;
-  font-weight: 500;
-  text-align: right;
-}
-.rule-table tbody :is(th, td) {
-  padding-block: 14px;
-  border-bottom: 1px solid var(--line);
-}
-.rule-table tbody th { font-size: 16px; font-weight: 680; text-align: left; }
-.rule-table tbody td { text-align: right; }
-.settings-layout .rule-table tr:has(.field-error) :is(th, td) { vertical-align: top; }
-.settings-layout .rule-table tr:has(.field-error) th { line-height: 44px; }
-.settings-layout .rule-table .field-error {
-  white-space: normal;
-  overflow-wrap: anywhere;
-}
-.rule-table .number-box input { width: 112px; font-size: 20px; }
 .counts tbody td:nth-child(2) { color: var(--muted); }
 .counts tbody b { font-size: 18px; font-weight: 680; }
 .split > .stay { gap: 28px; align-self: start; }
@@ -647,16 +517,10 @@ dialog pre:last-child { margin-bottom: 0; }
 
 @media screen and (min-width: 960px) {
   .stay { position: sticky; top: 24px; }
-  .split.even.settings-layout {
-    grid-template-rows: max-content 1fr;
-    row-gap: 40px;
-  }
   .settings-layout > .stay { grid-area: 1 / 2 / 3; }
 }
 @media screen and (min-width: 960px) and (max-width: 1100px) {
-  .page-head.two:has(.turns, .due-chart),
-  .page-head.two:has(.plot):has(+ section .data-table),
-  .page-head.two:has(+ .team-home) {
+  .page-head.two:has(.plot):has(+ section .data-table), .page-head.two:has(+ .team-home) {
     grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
     column-gap: 40px;
   }
@@ -830,38 +694,6 @@ dialog pre:last-child { margin-bottom: 0; }
     font-size: inherit;
   }
 
-  main:has(> .page-head.two :is(.turns, .due-chart)) { row-gap: 10px; }
-  .page-head.two:has(.turns, .due-chart) { padding-top: 10px; row-gap: 10px; }
-  .page-head:has(.turns, .due-chart) > :has(> .big) {
-    display: grid;
-    grid-template-columns: max-content minmax(0, 1fr);
-    align-items: center;
-    gap: 2px 10px;
-  }
-  .page-head:has(.turns, .due-chart) .big {
-    margin: 0;
-    font-size: 36px;
-    line-height: 1.05;
-  }
-  .page-head:has(.turns, .due-chart) .big small { font-size: 13px; }
-  .page-head:has(.turns, .due-chart) .big + h1 {
-    grid-column: 1 / -1;
-    margin-top: 0;
-    font-size: 20px;
-    line-height: 1.3;
-  }
-  .page-head:has(.turns, .due-chart) .figure { padding-top: 6px; }
-  main .page-head:has(.turns, .due-chart) .figure > figcaption { margin-bottom: 4px; }
-  main .page-head:has(.turns, .due-chart) + section > h2 {
-    padding-top: 6px;
-    margin-bottom: 6px;
-    line-height: 1.4;
-  }
-  .page-head:has(.turns, .due-chart) + section .tools {
-    row-gap: 6px;
-    margin-bottom: 6px;
-  }
-
   .turns li {
     grid-template-columns: 78px minmax(0, max-content) max-content;
     gap: 10px;
@@ -873,14 +705,6 @@ dialog pre:last-child { margin-bottom: 0; }
   .turns .boxes { gap: 4px; }
   .turns .boxes i { width: 18px; height: 18px; }
   .turns .key { gap: 6px 16px; margin-top: 6px; font-size: 13px; line-height: 1.5; }
-  .due-chart { --due-columns: minmax(0, 30%) minmax(0, 1fr) 5.8em; font-size: 14px; }
-  .due-chart > p, .due-chart li { column-gap: 12px; }
-  .due-chart > p > span { height: 26px; }
-  .due-chart > p > span::after { top: 20px; }
-  .due-chart > p b { font-size: 13px; line-height: 1.4; }
-  .due-chart li { min-height: 40px; }
-  .due-chart li > span:first-child,
-  .due-chart li > span:last-child { padding-block: 1px; line-height: 1.3; }
 
   .notices button {
     grid-template-columns: 18px minmax(0, 1fr) max-content 18px;
@@ -902,27 +726,6 @@ dialog pre:last-child { margin-bottom: 0; }
   .setting .seg button { flex: 1 1 auto; padding-inline: 10px; font-size: 14px; }
   .number-box { gap: 5px; font-size: 14px; }
   .number-box input[type=number] { width: 92px; padding-inline: 8px; }
-  .page-head:has(+ .split.even .rule-table) { padding-top: 12px; margin-bottom: -36px; }
-  .page-head:has(+ .split.even .rule-table) .lead { margin-top: 4px; }
-  .split.even:has(.rule-table) { row-gap: 8px; }
-  .split.even > .stay:has(.rule-chart) { display: contents; }
-  main section:has(> .rule-table) > h2 {
-    margin: 0 0 4px;
-    padding-top: 4px;
-  }
-  .rule-table thead td { width: 24%; }
-  .rule-table thead th { font-size: 13px; }
-  .rule-table thead :is(th, td) { height: 34px; padding-block: 3px; }
-  .rule-table tbody :is(th, td),
-  .rule-table + .setting { padding-block: 6px; }
-  .rule-table tbody th { font-size: 15px; }
-  .rule-table .number-box input[type=number] {
-    width: 88px;
-    min-height: 44px;
-    font-size: 18px;
-  }
-  .rule-table + .setting { min-height: 56px; border-bottom: 0; }
-  .rule-table ~ .setting .number-box input[type=number] { min-height: 44px; }
   .settings-layout .stay > .counts { margin-top: 8px; }
   .settings-layout > .stay + section { margin-top: 10px; }
   .counts th { font-size: 13px; }
@@ -933,7 +736,6 @@ dialog pre:last-child { margin-bottom: 0; }
   .stay .rule-chart .field { height: clamp(176px, calc(100svh - 636px), 280px); }
   .stay .spot > span { max-width: min(38vw, 150px); overflow-wrap: anywhere; }
   .stay .spot.on > span { padding: 5px 7px; }
-  main:has(.rule-table) > .decide { padding-block: 4px; }
   .login-page { gap: 36px; padding-block: 36px; }
   .login-page form { gap: 16px; padding-top: 18px; }
   .login-page .note { font-size: 13px; }
@@ -950,56 +752,11 @@ dialog pre:last-child { margin-bottom: 0; }
 }
 
 @media screen {
-  main:has(> .case-list) { row-gap: 20px; }
-  .page-head:has(+ .case-list) { padding-top: 20px; row-gap: 12px; }
-  .page-head:has(+ .case-list) .big {
-    margin-top: 2px;
-    font-size: clamp(40px, 4vw, 56px);
-    line-height: 1.05;
-  }
-  .page-head:has(+ .case-list) .big + h1 {
-    margin-top: 6px;
-    font-size: 22px;
-    line-height: 1.35;
-  }
-  .page-head:has(+ .case-list) .figure { padding-top: 8px; }
-  main .page-head:has(+ .case-list) .figure > figcaption {
-    margin-bottom: 6px;
-    font-size: 16px;
-  }
-  .page-head:has(+ .case-list) .turns li {
-    min-height: 32px;
-    padding-block: 4px;
-    gap: 10px;
-    font-size: 14px;
-  }
-  .page-head:has(+ .case-list) .turns .boxes { gap: 4px; }
-  .page-head:has(+ .case-list) .turns .boxes i { width: 16px; height: 16px; }
-  .page-head:has(+ .case-list) .turns .key {
-    margin-top: 6px;
-    font-size: 13px;
-  }
-  .page-head:has(+ .case-list) .turns .key i { width: 12px; height: 12px; }
   main .case-list > h2 { padding-top: 12px; margin-bottom: 10px; }
   .case-list .tools { margin-bottom: 10px; }
 }
 
 @media screen and (max-width: 700px) {
-  main:has(> .case-list) { row-gap: 10px; }
-  .page-head:has(+ .case-list) { padding-top: 10px; row-gap: 8px; }
-  .page-head:has(+ .case-list) .big { margin: 0; font-size: 32px; }
-  .page-head:has(+ .case-list) .big + h1 { margin-top: 0; font-size: 18px; }
-  .page-head:has(+ .case-list) .figure { padding-top: 5px; }
-  main .page-head:has(+ .case-list) .figure > figcaption { margin-bottom: 3px; }
-  .page-head:has(+ .case-list) .turns li {
-    min-height: 26px;
-    padding-block: 3px;
-    gap: 8px;
-    font-size: 13px;
-  }
-  .page-head:has(+ .case-list) .turns .boxes { gap: 3px; }
-  .page-head:has(+ .case-list) .turns .boxes i { width: 13px; height: 13px; }
-  .page-head:has(+ .case-list) .turns .key { margin-top: 4px; gap: 4px 12px; }
   main .case-list > h2 { padding-top: 6px; margin-bottom: 4px; }
   .case-list .case-filter-toggle {
     display: flex;

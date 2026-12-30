@@ -1,4 +1,4 @@
-/** 모든 화면의 틀: 위쪽 메뉴, 본문, 아래쪽 안내 */
+/** 모든 화면의 틀: 위쪽 줄, 왼쪽 메뉴, 본문, 아래쪽 안내 */
 import { useEffect, type ReactNode } from 'react'
 import { Toast } from '@/components/Toast'
 import { setMotion, useMotion } from '@/lib/look'
@@ -43,9 +43,6 @@ export function Frame({ logo, menu, basis, tools, person, children }: Props) {
       <div className="product">
         <header className="top">
           {logo}
-          <nav className="menu" aria-label="메뉴">
-            {menu}
-          </nav>
           <p className="basis">{basis}</p>
           {tools}
           <details className="badge">
@@ -58,6 +55,9 @@ export function Frame({ logo, menu, basis, tools, person, children }: Props) {
             </div>
           </details>
         </header>
+        <nav className="menu" aria-label="메뉴">
+          {menu}
+        </nav>
         <main id="main" tabIndex={-1}>
           {children}
         </main>

@@ -86,7 +86,8 @@ afterEach(cleanup)
 it('숫자와 기준, 추이, 리소스 수, 팀별 몫을 보여 준다', async () => {
   await open()
   expect(title()).toBe('비용이 지난 4주 평균보다 60.1% 늘었습니다.')
-  screen.getByText('최근 7일 증가액 · pay-core Compute · 결제팀')
+  screen.getByText('최근 7일 증가액')
+  screen.getByText('pay-core Compute')
   screen.getByText('찾은 날 11월 20일')
   screen.getByText('▲60.1%')
   const basis = section('이렇게 찾았습니다')
@@ -186,7 +187,7 @@ it('줄어든 건은 줄었다고 적는다', async () => {
   expect(title()).toBe('비용이 지난 4주 평균보다 7.6% 줄었습니다.')
   screen.getByText('줄어드는 중')
   screen.getByText('▼7.6%')
-  screen.getByText('▼', { selector: 'small' })
+  screen.getByText('▼', { selector: 'i' })
   screen.getByText('평소 19개, 지금 12개입니다.')
 })
 
