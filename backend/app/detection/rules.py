@@ -45,10 +45,18 @@ def to_increase(recent: Decimal, past: Decimal) -> Decimal:
     return recent - past * RECENT_DAYS / PAST_DAYS
 
 
-def measure(days: Sequence[Decimal], *, short_data: bool, short_pair: bool) -> Numbers:
+def measure(
+    days: Sequence[Decimal],
+    *,
+    short_data: bool,
+    short_pair: bool,
+    expected: stat.Expected | None = None,
+    is_over: bool | None = None,
+) -> Numbers:
     """한 조합의 35일 비용(오래된 날부터)으로 숫자를 계산한다. 비중은 모든 조합을 본 뒤에 넣는다.
 
     short_data 는 데이터 전체가, short_pair 는 이 조합의 기록이 35일보다 짧다는 뜻이다.
+    expected 와 is_over 는 다른 모델(engines.py)의 결과다. 없으면 통계 기준을 쓴다.
     """
     past, recent = days[:PAST_DAYS], sum(days[PAST_DAYS:], Decimal(0))
     past_total = sum(past, Decimal(0))
@@ -58,7 +66,7 @@ def measure(days: Sequence[Decimal], *, short_data: bool, short_pair: bool) -> N
 
     increase = to_increase(recent, past_total)
     baseline = recent - increase
-    expected = stat.predict(past)
+    expected = expected or stat.predict(past)
     return Numbers(
         result_code="new_cost" if is_new else "normal",
         recent_cost=recent,
@@ -68,7 +76,7 @@ def measure(days: Sequence[Decimal], *, short_data: bool, short_pair: bool) -> N
         expected_high=expected.high,
         increase_amount=increase,
         increase_rate=None if is_new else to_rate(increase / baseline),
-        is_over=recent > expected.high,
+        is_over=recent > expected.high if is_over is None else is_over,
     )
 
 

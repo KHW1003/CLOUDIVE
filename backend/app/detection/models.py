@@ -60,6 +60,8 @@ class DetectionResult(Base):
     is_over: Mapped[bool]
     usage_ratio: Mapped[Rate | None]
     cost_ratio: Mapped[Rate | None]
+    # 안 쓰는 곳: 한 건으로 묶인 리소스 수
+    idle_count: Mapped[int | None]
 
 
 class TagSuggestion(Base):
