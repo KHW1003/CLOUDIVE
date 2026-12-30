@@ -44,6 +44,8 @@ type Props = {
   onClose: () => void
   /** 전달한 요청서를 이유를 적어 취소한다 (F-06-08) */
   onCancel?: (reason: string) => void
+  /** 처리 불가 회신을 받고 다른 확인 부서를 지정하게 한다 (F-06-13) */
+  onReassign?: () => void
   onCase: () => void
   onHome: () => void
 }
@@ -154,6 +156,8 @@ function sceneOf(props: Props, onAskCancel: () => void): Scene | undefined {
   const again = (primary = false) => button('write_request', '새로 요청하기', props.onAgain, primary)
   const finish = [again(), button('close', '확인하고 닫기', props.onClose, true)]
   const cancel = props.onCancel && button('cancel', '요청서 취소하기', onAskCancel)
+  const reassign =
+    props.onReassign && button('reassign', '확인 부서 다시 지정하기', props.onReassign)
   /** 볼 수만 있는 사람에게는 할 일을 시키지 않는다 */
   const ask = (actions: string[], text: string) =>
     actions.some(can) ? text : '이 요청서는 볼 수만 있습니다.'
@@ -206,8 +210,13 @@ function sceneOf(props: Props, onAskCancel: () => void): Scene | undefined {
     unable_reply: {
       title: `${team}이 처리할 수 없다고 회신했습니다.`,
       reply: answer,
-      next: ask(['close'], '닫거나 새로 요청하십시오.'),
-      buttons: finish,
+      next: ask(
+        ['close'],
+        reassign
+          ? '다른 부서의 비용이면 확인 부서를 다시 지정하십시오.'
+          : '닫거나 새로 요청하십시오.',
+      ),
+      buttons: [reassign, ...finish],
     },
     canceled: {
       title: '요청서를 취소했습니다.',

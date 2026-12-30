@@ -220,7 +220,7 @@ def act_on_request(
     db: Session, request: Request, user: User, action: str, version: int, reason: str | None = None
 ) -> None:
     """버튼 하나로 끝나는 일. 상태는 change_status 가 바꾸고, 여기서는 요청서의 칸만 채운다."""
-    change_status(
+    case = change_status(
         db, case_id=request.case_id, action=action, actor=user, version=version, reason=reason
     )
     if action == "approve":
@@ -231,6 +231,10 @@ def act_on_request(
     elif action in ("complete", "unable"):
         request.reply_note = reason
         request.replied_by = user.id
+    elif action == "reassign":
+        # 이 요청서는 회신을 받은 채로 끝난다. 새 부서에는 새 요청서를 쓴다
+        request.ended_status = CaseStatus.UNABLE_REPLY
+        case.team_id = case.team_source = None
     db.flush()
 
 

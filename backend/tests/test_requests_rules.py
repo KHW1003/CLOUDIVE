@@ -14,6 +14,7 @@ TABLE = [
     ("revise", "writer", "author_check rejected", "drafting"),
     ("cancel", "writer", "delivered in_progress", "canceled"),
     ("close", "writer", "done_reply unable_reply", "closed"),
+    ("reassign", "writer", "unable_reply", "team_wait"),
     (
         "dismiss",
         "writer",

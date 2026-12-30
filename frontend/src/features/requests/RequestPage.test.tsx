@@ -195,3 +195,15 @@ it('회신을 확인하고 새로 요청하면 새 요청서로 옮긴다', asyn
   await waitFor(() => expect(router.state.location.pathname).toBe('/requests/32'))
   expect(server.sent[0]).toEqual({ path: '/api/cases/12/requests', body: { version: 5 } })
 })
+
+it('다른 부서의 비용이라는 회신이면 확인 부서를 다시 지정하게 한다', async () => {
+  server.answers = { reassign: { version: 6, status: 'unable_reply', allowed_actions: [] } }
+  await open({
+    status: 'unable_reply', reply_note: '우리 팀 서버가 아닙니다.', due_date: '2026-11-27',
+    allowed_actions: ['write_request', 'close', 'reassign', 'dismiss'],
+    versions: [version('늘었습니다.', '확인해 주십시오.')],
+  })
+  press('확인 부서 다시 지정하기')
+  await waitFor(() => expect(buttons()).not.toContain('확인 부서 다시 지정하기'))
+  expect(server.sent).toEqual([{ path: '/api/requests/31/reassign', body: { version: 5, reason: null } }])
+})

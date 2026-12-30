@@ -84,6 +84,9 @@ function Sheet({ data }: { data: RequestData }) {
         onCancel={(reason) =>
           act.mutate({ action: 'cancel', reason, done: '요청서를 취소했습니다.' })
         }
+        onReassign={() =>
+          act.mutate({ action: 'reassign', done: '관리자에게 확인 부서 지정을 요청했습니다.' })
+        }
         onCase={() => void navigate(`/cases/${data.case_id}`)}
         onHome={() => void navigate('/')}
       />

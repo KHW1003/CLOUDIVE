@@ -57,6 +57,7 @@ type Action =
   | 'revise'
   | 'cancel'
   | 'close'
+  | 'reassign'
   | 'approve'
   | 'reject'
   | 'start'
