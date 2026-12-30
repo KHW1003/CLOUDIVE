@@ -934,6 +934,8 @@ export interface components {
             waiting_since: string | null;
             /** Reject Reason */
             reject_reason: string | null;
+            /** Cancel Reason */
+            cancel_reason: string | null;
             /** Reply Note */
             reply_note: string | null;
             /** Versions */

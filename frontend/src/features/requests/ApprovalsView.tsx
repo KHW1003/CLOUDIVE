@@ -25,6 +25,11 @@ type Props = {
   onReject: (reason: string) => void
   /** 요청할 일의 문장만 고칠 수 있다 (F-07-04, 2단계). 넘기지 않으면 버튼이 없다 */
   onEdit?: (task: string) => void
+  /** 서버가 알려 준 할 수 있는 일. 비우면(시안) 상태에 맞는 버튼을 모두 보여 준다 */
+  allowed?: string[]
+  pending?: boolean
+  /** 목록에서 골라 들어왔을 때 돌아가는 버튼 */
+  onList?: () => void
 }
 
 const NOTHING: Partial<Record<CaseStatus, string>> = {
@@ -32,13 +37,15 @@ const NOTHING: Partial<Record<CaseStatus, string>> = {
   author_check: '작성자가 고친 문구를 확인하고 있습니다.',
 }
 
-export function ApprovalsView({ request, status, people, history, ...on }: Props) {
+export function ApprovalsView({ request, status, people, history, allowed, pending, onList, ...on }: Props) {
   const [asking, setAsking] = useState<'approve' | 'reject' | null>(null)
   const [reason, setReason] = useState('')
   const [missed, setMissed] = useState(0)
   const [task, setTask] = useState(request.task)
   const [editing, setEditing] = useState(false)
   const team = teamName(request.team)
+  const back = onList && <Button onClick={onList}>승인함으로 가기</Button>
+  const can = (action: string) => !allowed || allowed.includes(action)
 
   if (status !== 'approval_wait' && status !== 'delivered') {
     return (
@@ -48,6 +55,7 @@ export function ApprovalsView({ request, status, people, history, ...on }: Props
           sub={NOTHING[status] ?? '새 요청이 오면 알려 드립니다.'}
         />
         <History items={history} />
+        {back && <Decide text="이 요청서는 볼 수만 있습니다.">{back}</Decide>}
       </>
     )
   }
@@ -61,7 +69,7 @@ export function ApprovalsView({ request, status, people, history, ...on }: Props
       return
     }
     setMissed(missed + 1)
-    showToast('반려하는 이유를 적어 주십시오.')
+    showToast('이유를 써 주십시오.')
   }
   const sendEdit = () => {
     const edited = task.trim()
@@ -77,7 +85,9 @@ export function ApprovalsView({ request, status, people, history, ...on }: Props
       <PageHead
         title={
           waiting
-            ? '승인을 기다리는 요청서가 1건 있습니다.'
+            ? onList
+              ? '요청서를 확인하고 결정해 주십시오.'
+              : '승인을 기다리는 요청서가 1건 있습니다.'
             : `승인했습니다. ${team}에 전달했습니다.`
         }
         sub={
@@ -128,13 +138,21 @@ export function ApprovalsView({ request, status, people, history, ...on }: Props
           </Decide>
         ) : (
           <Decide text={`승인하면 바로 ${team}에 전달됩니다.`}>
-            <Button onClick={() => setAsking('reject')}>반려하기</Button>
+            {back}
+            {can('reject') && (
+              <Button pending={pending} onClick={() => setAsking('reject')}>
+                반려하기
+              </Button>
+            )}
             {on.onEdit && <Button onClick={() => setEditing(true)}>문구 고치기</Button>}
-            <Button primary onClick={() => setAsking('approve')}>
-              승인하기
-            </Button>
+            {can('approve') && (
+              <Button primary pending={pending} onClick={() => setAsking('approve')}>
+                승인하기
+              </Button>
+            )}
           </Decide>
         ))}
+      {!waiting && back && <Decide text={`${team}의 회신을 기다립니다.`}>{back}</Decide>}
       {asking === 'approve' && (
         <ConfirmDialog
           title="이 요청서를 승인합니까?"

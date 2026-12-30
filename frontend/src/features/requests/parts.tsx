@@ -3,7 +3,7 @@ import type { ReactNode } from 'react'
 import { TwoBars } from '@/components/charts/TwoBars'
 import type { CaseStatus, Grade } from '@/lib/codes'
 import { teamName, type Measure, type Place } from '@/lib/cost'
-import { addDays, daysBetween } from '@/lib/date'
+import { addDays, daysBetween, dueText } from '@/lib/date'
 import { cost, costChange, monthDay, monthDayWeek } from '@/lib/format'
 
 /** 조치 요청서. 숫자는 요청서를 만든 기준일의 값으로 고정된다 */
@@ -89,6 +89,8 @@ type LetterProps = {
   actualField?: ReactNode
   compact?: boolean
   remainingDays?: number
+  /** 넘기면 remainingDays 대신 이 날부터 세어 지난 것까지 알려 준다 */
+  today?: string
   children?: ReactNode
 }
 
@@ -102,6 +104,7 @@ export function Letter({
   actualField,
   compact = false,
   remainingDays,
+  today,
   children,
 }: LetterProps) {
   const { project, service, team, recent, average, grade, evidence, dueDate, byAi = true } = request
@@ -114,6 +117,10 @@ export function Letter({
       회신 기한{' '}
       {dueDate === null ? (
         <b>전달한 날부터 {request.dueDays}일</b>
+      ) : today !== undefined ? (
+        <time dateTime={dueDate}>
+          {monthDayWeek(dueDate)}, {dueText(today, dueDate)}
+        </time>
       ) : remainingDays === undefined ? (
         <b>{monthDayWeek(dueDate)}</b>
       ) : (

@@ -91,7 +91,7 @@ it('반려하려면 이유를 적어야 한다', () => {
   press('5승인')
   press('반려하기')
   press('반려합니다')
-  screen.getByText('반려하는 이유를 적어 주십시오.')
+  screen.getByText('이유를 써 주십시오.')
   expect(title()).toBe('승인을 기다리는 요청서가 1건 있습니다.')
   fireEvent.change(screen.getByRole('textbox'), { target: { value: '근거가 부족합니다.' } })
   press('반려합니다')

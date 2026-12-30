@@ -13,6 +13,25 @@ export const useRequest = (id: number) =>
       take(api.GET('/api/requests/{request_id}', { params: { path: { request_id: id } } })),
   })
 
+const SIZE = 100
+type ListQuery = { sort: 'due' | 'oldest'; status?: string }
+
+/** 상태별 건수를 화면이 세므로 모두 부른다. 받는 팀에게는 서버가 자기 팀에 전달된 것만 준다 */
+export const useRequestList = (query: ListQuery) =>
+  useQuery({
+    queryKey: ['requests', 'list', query],
+    queryFn: async () => {
+      const items: Schema['RequestRowOut'][] = []
+      for (let page = 1; ; page++) {
+        const part = await take(
+          api.GET('/api/requests', { params: { query: { ...query, page, size: SIZE } } }),
+        )
+        items.push(...part.items)
+        if (part.items.length < SIZE || items.length >= part.total) return items
+      }
+    },
+  })
+
 /** 건의 이력. 받는 팀은 볼 수 없으므로 부르지 않는다 */
 export const useEvents = (caseId: number | undefined) =>
   useQuery({

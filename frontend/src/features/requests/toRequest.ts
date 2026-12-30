@@ -75,6 +75,10 @@ export const toHistory = (events: Schema['EventOut'][]): HistoryItem[] =>
         ],
   )
 
+/** 반려하거나 취소한 이유, 또는 받는 팀의 회신 */
+export const toAnswer = ({ status, cancel_reason, reply_note, reject_reason }: RequestData) =>
+  (status === 'canceled' ? cancel_reason : (reply_note ?? reject_reason)) ?? ''
+
 /** 요청서가 지금 누구 차례인지. 끝난 것은 null 이다 */
 export function whoseTurn(status: CaseStatus): Role | null {
   if (status === 'approval_wait') return 'approver'

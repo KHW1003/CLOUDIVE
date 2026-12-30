@@ -9,7 +9,7 @@ import { UnsavedGuard } from '@/components/UnsavedGuard'
 import { useMe } from '@/features/auth/useMe'
 import type { Draft } from './RequestForm'
 import { RequestView } from './RequestView'
-import { toHistory, toPeople, toRequest, toVersions, type RequestData } from './toRequest'
+import { toAnswer, toHistory, toPeople, toRequest, toVersions, type RequestData } from './toRequest'
 import { useAct, useEvents, useRefresh, useRequest, useWrite } from './useRequest'
 
 export function RequestPage() {
@@ -68,7 +68,7 @@ function Sheet({ data }: { data: RequestData }) {
         people={toPeople(data)}
         history={toHistory(events.data?.items ?? [])}
         versions={toVersions(data)}
-        answer={data.reply_note ?? data.reject_reason ?? ''}
+        answer={toAnswer(data)}
         oddNumbers={data.number_warnings}
         allowed={data.allowed_actions}
         today={today}

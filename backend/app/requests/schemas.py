@@ -84,6 +84,7 @@ class RequestOut(ApiModel):
     is_overdue: bool
     waiting_since: date | None
     reject_reason: str | None
+    cancel_reason: str | None
     reply_note: str | None
     versions: list[RequestVersionOut]
     number_warnings: list[str]

@@ -212,6 +212,7 @@ function sceneOf(props: Props, onAskCancel: () => void): Scene | undefined {
     canceled: {
       title: '요청서를 취소했습니다.',
       sub: `${team}과 승인자에게 알렸습니다.`,
+      reply: answer,
       next: ask(['write_request'], '다시 확인할 일이 있으면 새로 요청하십시오.'),
       buttons: again(true),
     },

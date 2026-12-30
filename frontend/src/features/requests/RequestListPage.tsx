@@ -1,27 +1,14 @@
 /** S-06 요청서 목록 (담당 채은) */
-import { useQuery } from '@tanstack/react-query'
 import { useNavigate, useSearchParams } from 'react-router'
-import { api, take, type Schema } from '@/api/client'
+import type { Schema } from '@/api/client'
 import { QueryView } from '@/components/PageState'
 import { useMe } from '@/features/auth/useMe'
 import { ROLE, type Role } from '@/lib/codes'
 import { groupOf, RequestListView, type RequestRow } from './RequestListView'
 import { whoseTurn } from './toRequest'
+import { useRequestList } from './useRequest'
 
 type Row = Schema['RequestRowOut']
-const SIZE = 100
-
-/** 상태별 건수를 화면이 세므로 모두 부른다 */
-async function readAll() {
-  const items: Row[] = []
-  for (let page = 1; ; page++) {
-    const part = await take(
-      api.GET('/api/requests', { params: { query: { sort: 'due', page, size: SIZE } } }),
-    )
-    items.push(...part.items)
-    if (part.items.length < SIZE || items.length >= part.total) return items
-  }
-}
 
 const toRow = (row: Row, role: Role | undefined): RequestRow => {
   const who = whoseTurn(row.status)
@@ -43,7 +30,7 @@ export function RequestListPage() {
   const me = useMe().data
   // 홈에서 /requests?status=rejected 처럼 들어온다
   const [search, setSearch] = useSearchParams()
-  const list = useQuery({ queryKey: ['requests', 'list', 'due'], queryFn: readAll })
+  const list = useRequestList({ sort: 'due' })
   return (
     <QueryView query={list}>
       {(rows) => (

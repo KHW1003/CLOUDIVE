@@ -342,7 +342,7 @@
   "numbers": {"recent_cost": 1284, "baseline_cost": 802, "increase_amount": 482, "increase_rate": 0.601},
   "other_shares": null,
   "due_days": 7, "delivered_date": null, "due_date": null, "is_overdue": false,
-  "waiting_since": null, "reject_reason": null, "reply_note": null,
+  "waiting_since": null, "reject_reason": null, "cancel_reason": null, "reply_note": null,
   "versions": [
     {"version_no": 1, "written_by": "ai", "user_name": null,
      "cause_text": "새 리소스가 추가되어 비용이 늘었습니다.", "actual_reason": null,
@@ -608,4 +608,4 @@ frontend/src/
 | 1.13 | 2026-12-29 | 데이터 관리에 그날 경고로 올라간 건 `raised`를 더함(4.11). 준수율 `by_cost`를 0과 1 사이로 막음(4.10) |
 | 1.14 | 2026-12-30 | 다음 날과 되돌리기를 만들면서 정한 것을 적음: 기준일이 그새 바뀌었을 때와 제공 데이터에서 되돌릴 때의 문구, 응답의 두 건수가 세는 것(3.6, 4.7). 스스로 저장하는 함수에 `run_next_day`를 더함(5.1) |
 | 1.15 | 2026-12-30 | 요청서 목록에 `title` `author` `increase_amount` `waiting_since`를 더하고, 이력의 응답을 적음(4.9). 승인함에 증가액, 쓴 사람, 기다린 날을 보여 주기 위해서다 |
-| 1.16 | 2026-12-30 | 요청서 응답에 `grade`를 더함(4.5). 화면이 경고와 주의를 색과 글자로 나누는 데 쓴다 |
+| 1.16 | 2026-12-30 | 요청서 응답에 `grade`와 `cancel_reason`을 더함(4.5). 화면이 경고와 주의를 나누고, 받는 팀이 취소한 이유를 보는 데 쓴다 |

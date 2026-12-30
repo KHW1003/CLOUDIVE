@@ -138,9 +138,12 @@ def test_withdraw(make, act: Act) -> None:
     assert act(Role.WRITER, make("approval_wait"), "withdraw").json()["status"] == "drafting"
 
 
-def test_cancel_and_unable(make, act: Act) -> None:
+def test_cancel_and_unable(make, act: Act, login) -> None:
     first = make("delivered", due=DAY)
     assert act(Role.WRITER, first, "cancel", "잘못 보냈습니다.").json()["status"] == "canceled"
+    # 받는 팀도 왜 취소되었는지 볼 수 있다
+    seen = login(Role.RECEIVER).get(f"/api/requests/{first.id}").json()
+    assert (seen["status"], seen["cancel_reason"]) == ("canceled", "잘못 보냈습니다.")
     second = make("delivered", project="chat-core", due=DAY)
     reply = act(Role.RECEIVER, second, "unable", "우리 팀 서버가 아닙니다.").json()
     assert (reply["status"], reply["reply_note"]) == ("unable_reply", "우리 팀 서버가 아닙니다.")

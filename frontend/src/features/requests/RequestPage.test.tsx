@@ -57,7 +57,7 @@ const BASE: RequestData = {
   base_date: '2026-11-20', period_from: '2026-11-14', period_to: '2026-11-20',
   numbers: { recent_cost: 1284.4, baseline_cost: 802.2, increase_amount: 482.2, increase_rate: 0.601 },
   other_shares: null, due_days: 7, delivered_date: null, due_date: null, is_overdue: false,
-  waiting_since: null, reject_reason: null, reply_note: null, versions: [], number_warnings: [],
+  waiting_since: null, reject_reason: null, cancel_reason: null, reply_note: null, versions: [], number_warnings: [],
   allowed_actions: ['save', 'submit', 'dismiss'],
 }
 
