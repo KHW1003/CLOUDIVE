@@ -13,6 +13,7 @@ const server = vi.hoisted(() => {
     /** 열었을 때 바뀌는 값 */
     opened: {} as Record<string, unknown>,
     written: {} as Record<string, unknown>,
+    events: [] as object[],
     sent: [] as { path: string; body: unknown }[],
     failed: null as { status: number; code: string; detail: string } | null,
   }
@@ -27,6 +28,8 @@ const server = vi.hoisted(() => {
       }
       state.found = { ...state.found, ...state.opened }
     }
+    if (pathname.endsWith('/events'))
+      return Response.json({ items: state.events, total: state.events.length })
     if (state.failed) return Response.json(state.failed, { status: state.failed.status })
     return Response.json(state.found)
   })
@@ -76,7 +79,7 @@ const section = (name: string) => within(screen.getByRole('heading', { name }).c
 
 beforeEach(() => {
   queryClient.clear()
-  Object.assign(server, { opened: {}, written: {}, sent: [], failed: null })
+  Object.assign(server, { opened: {}, written: {}, events: [], sent: [], failed: null })
 })
 afterEach(cleanup)
 
@@ -208,4 +211,24 @@ it('없는 건과 권한이 없는 사람에게 이유를 보여 준다', async 
   cleanup()
   await open({}, '/cases/abc')
   screen.getByText('삭제되었거나 없는 항목입니다.')
+})
+
+it('누가 언제 무엇을 했는지 기준일과 실제 시각을 함께 보여 준다', async () => {
+  const event = { from_status: null, to_status: null, actor: null, base_date: '2026-11-20', reason: null }
+  const writer = { id: 1, name: '김작성' }
+  server.events = [
+    { ...event, id: 1, event_type: 'found', created_at: '2026-12-30T00:00:00Z' },
+    { ...event, id: 2, event_type: 'status', from_status: 'new', to_status: 'checked', actor: writer, created_at: '2026-12-30T00:12:00Z' },
+    { ...event, id: 3, event_type: 'grade_up', base_date: '2026-11-21', created_at: '2026-12-30T01:00:00Z' },
+    { ...event, id: 4, event_type: 'status', from_status: 'delivered', to_status: 'unable_reply', actor: { id: 3, name: '이담당' }, reason: '우리 팀 서버가 아닙니다.', created_at: '2026-12-30T02:00:00Z' },
+  ]
+  await open()
+  await screen.findByRole('heading', { name: '처리 이력' })
+  const lines = section('처리 이력').getAllByRole('listitem').map((line) => line.textContent)
+  expect(lines).toEqual([
+    '비용 변화를 찾음11월 20일자동2026-12-30 09:00 기록',
+    '원인 확인함11월 20일김작성2026-12-30 09:12 기록',
+    '경고로 올라감11월 21일자동2026-12-30 10:00 기록',
+    '회신함11월 20일이담당2026-12-30 11:00 기록우리 팀 서버가 아닙니다.',
+  ])
 })

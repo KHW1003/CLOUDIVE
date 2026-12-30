@@ -4,7 +4,7 @@ import { TwoBars } from '@/components/charts/TwoBars'
 import type { CaseStatus, Grade } from '@/lib/codes'
 import { teamName, type Measure, type Place } from '@/lib/cost'
 import { addDays, daysBetween, dueText } from '@/lib/date'
-import { cost, costChange, monthDay, monthDayWeek } from '@/lib/format'
+import { cost, costChange, dateTime, monthDay, monthDayWeek } from '@/lib/format'
 
 /** 조치 요청서. 숫자는 요청서를 만든 기준일의 값으로 고정된다 */
 export type ActionRequest = Place &
@@ -37,6 +37,8 @@ export type HistoryItem = {
   note: string
   /** 상태만으로 알 수 없는 일의 이름. 예: 거둬들임 */
   action?: string
+  /** 실제로 한 시각. date 는 그때의 기준일이다 */
+  at?: string
 }
 
 /** 네 사람 가운데 지금 누구 차례인지. 4는 모두 끝난 것이다 */
@@ -253,7 +255,7 @@ type HistoryProps = {
 }
 
 export function History({ items, shownReply }: HistoryProps) {
-  const actions = items.filter((item) => HISTORY_ACTION[item.status] !== undefined)
+  const actions = items.filter((item) => item.action ?? HISTORY_ACTION[item.status])
 
   return (
     <section className="history">
@@ -269,6 +271,7 @@ export function History({ items, shownReply }: HistoryProps) {
                 <b>{item.action ?? HISTORY_ACTION[item.status]}</b>
                 <time dateTime={item.date}>{monthDay(item.date)}</time>
                 <span>{item.who}</span>
+                {item.at && <time dateTime={item.at}>{dateTime(item.at)} 기록</time>}
                 {item.note && !repeated && <p>{item.note}</p>}
               </li>
             )

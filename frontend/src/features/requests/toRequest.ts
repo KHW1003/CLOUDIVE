@@ -63,25 +63,24 @@ const BACK_TO_DRAFT: Partial<Record<CaseStatus, string>> = {
   canceled: '새로 요청함',
 }
 
+/** 상태가 바뀌지 않는 일의 이름. 상태가 바뀐 일은 History 가 상태로 이름을 붙인다 */
+const EVENT_ACTION: Partial<Record<Schema['EventOut']['event_type'], string>> = {
+  found: '비용 변화를 찾음',
+  grade_up: '경고로 올라감',
+  team_set: '확인 부서 지정함',
+}
+
 export const toHistory = (events: Schema['EventOut'][]): HistoryItem[] =>
-  events.flatMap(({ event_type, from_status, to_status, actor, base_date, reason }) =>
-    to_status === null
-      ? []
-      : [
-          {
-            status: to_status,
-            who: actor?.name ?? '자동',
-            date: base_date,
-            note: reason ?? '',
-            action:
-              event_type === 'team_set'
-                ? '확인 부서 지정함'
-                : to_status === 'drafting' && from_status
-                  ? BACK_TO_DRAFT[from_status]
-                  : undefined,
-          },
-        ],
-  )
+  events.map(({ event_type, from_status, to_status, actor, base_date, created_at, reason }) => ({
+    status: to_status ?? 'new',
+    who: actor?.name ?? '자동',
+    date: base_date,
+    at: created_at,
+    note: reason ?? '',
+    action:
+      EVENT_ACTION[event_type] ??
+      (to_status === 'drafting' && from_status ? BACK_TO_DRAFT[from_status] : undefined),
+  }))
 
 /** 반려하거나 취소한 이유, 또는 받는 팀의 회신 */
 export const toAnswer = ({ status, cancel_reason, reply_note, reject_reason }: RequestData) =>

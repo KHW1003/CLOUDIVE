@@ -1,5 +1,5 @@
 /** S-05 건 상세의 모양: AI 조사 결과와 근거 */
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Button } from '@/components/Button'
 import { DayLine } from '@/components/charts/DayLine'
 import { Ring } from '@/components/charts/Gauge'
@@ -62,6 +62,8 @@ type Props = {
   investigationNote?: string
   status: CaseStatus
   foundOn?: string
+  /** 처리 이력 (F-05-06) */
+  history?: ReactNode
   /** 요청서를 만드는 동안 */
   pending?: boolean
   /** 아래 넷은 할 수 있을 때만 넘긴다. 없으면 버튼도 없다 */
@@ -186,6 +188,7 @@ export function CaseView({
   investigationNote,
   status,
   foundOn,
+  history,
   pending,
   ...on
 }: Props) {
@@ -368,6 +371,7 @@ export function CaseView({
           )}
         </div>
       </div>
+      {history}
       {reason && (
         <ConfirmDialog
           title="이상 아님으로 닫습니까?"
