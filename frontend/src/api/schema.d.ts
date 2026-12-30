@@ -740,6 +740,11 @@ export interface components {
             /** Difference */
             difference: number;
         };
+        /**
+         * Grade
+         * @enum {string}
+         */
+        Grade: "caution" | "warning";
         /** HealthOut */
         HealthOut: {
             /**
@@ -889,6 +894,7 @@ export interface components {
             /** Version */
             version: number;
             status: components["schemas"]["CaseStatus"];
+            grade: components["schemas"]["Grade"];
             /** Title */
             title: string;
             /** Project Id */

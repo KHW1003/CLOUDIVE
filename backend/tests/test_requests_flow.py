@@ -97,7 +97,7 @@ def act(login, db: Session) -> Act:
 def test_approve_to_close(make, act: Act, login, db: Session) -> None:
     request = make("approval_wait")
     approved = act(Role.APPROVER, request, "approve").json()
-    assert approved["status"] == "delivered"
+    assert (approved["status"], approved["grade"]) == ("delivered", "warning")
     assert approved["approver"]["name"] == "박승인"
     assert (approved["delivered_date"], approved["due_date"]) == ("2026-11-20", "2026-11-27")
 

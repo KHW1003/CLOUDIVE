@@ -87,7 +87,7 @@ export function ApprovalsView({ request, status, people, history, ...on }: Props
                   ? '숫자와 받는 팀은 고칠 수 없습니다.'
                   : '고칠 것이 있으면 이유를 적어 반려해 주십시오.'
               }`
-            : `${monthDayWeek(request.dueDate)}까지 회신을 받습니다.`
+            : request.dueDate && `${monthDayWeek(request.dueDate)}까지 회신을 받습니다.`
         }
       />
       <div className="split paper-side request-sheet">

@@ -336,6 +336,7 @@ def read_request(db: Session, request: Request, user: User) -> RequestOut:
         request_no=request.request_no,
         version=case.version,
         status=status,
+        grade=case.grade,
         title=request.title,
         project_id=case.project_id,
         service=case.service,

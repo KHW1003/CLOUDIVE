@@ -3,8 +3,8 @@ import type { ReactNode } from 'react'
 import { TwoBars } from '@/components/charts/TwoBars'
 import type { CaseStatus, Grade } from '@/lib/codes'
 import { teamName, type Measure, type Place } from '@/lib/cost'
-import { addDays } from '@/lib/date'
-import { monthDay, monthDayWeek } from '@/lib/format'
+import { addDays, daysBetween } from '@/lib/date'
+import { cost, costChange, monthDay, monthDayWeek } from '@/lib/format'
 
 /** 조치 요청서. 숫자는 요청서를 만든 기준일의 값으로 고정된다 */
 export type ActionRequest = Place &
@@ -16,14 +16,28 @@ export type ActionRequest = Place &
     cause: string
     task: string
     dueDays: number
-    dueDate: string
+    /** 승인하기 전에는 아직 정해지지 않아 null 이다 */
+    dueDate: string | null
+    /** 작성자가 확인한 실제 이유. 쓰지 않아도 된다 */
+    actual?: string
+    /** AI 초안에서 시작했는지. 직접 쓴 글에는 AI 표시를 붙이지 않는다 */
+    byAi?: boolean
+    /** 여러 팀이 섞였을 때 다른 팀의 몫 */
+    others?: { team: string | null; amount: number }[]
     evidence?: { value: string; sentence: string }[]
   }
 
 /** 이 요청서를 맡은 사람 이름 */
 export type People = { writer: string; approver: string; receiver: string }
 
-export type HistoryItem = { status: CaseStatus; who: string; date: string; note: string }
+export type HistoryItem = {
+  status: CaseStatus
+  who: string
+  date: string
+  note: string
+  /** 상태만으로 알 수 없는 일의 이름. 예: 거둬들임 */
+  action?: string
+}
 
 /** 네 사람 가운데 지금 누구 차례인지. 4는 모두 끝난 것이다 */
 const TURN: Partial<Record<CaseStatus, number>> = {
@@ -58,7 +72,7 @@ function Stamps({ status, people }: { status: CaseStatus; people: People }) {
           aria-current={n === turn ? 'step' : undefined}
         >
           <b>{name}</b>
-          <span>{person}</span>
+          <span>{person || '-'}</span>
           <small>{n < turn ? '마침' : n === turn ? '지금 차례' : '기다림'}</small>
         </li>
       ))}
@@ -72,6 +86,7 @@ type LetterProps = {
   people: People
   taskField?: ReactNode
   causeField?: ReactNode
+  actualField?: ReactNode
   compact?: boolean
   remainingDays?: number
   children?: ReactNode
@@ -84,11 +99,12 @@ export function Letter({
   people,
   taskField,
   causeField,
+  actualField,
   compact = false,
   remainingDays,
   children,
 }: LetterProps) {
-  const { project, service, team, recent, average, grade, evidence } = request
+  const { project, service, team, recent, average, grade, evidence, dueDate, byAi = true } = request
   const increase = recent - average
   const rate = average > 0 ? ((increase / average) * 100).toFixed(1) : undefined
   const direction = increase > 0 ? '▲' : increase < 0 ? '▼' : ''
@@ -96,10 +112,12 @@ export function Letter({
   const due = children ?? (
     <p className="due">
       회신 기한{' '}
-      {remainingDays === undefined ? (
-        <b>{monthDayWeek(request.dueDate)}</b>
+      {dueDate === null ? (
+        <b>전달한 날부터 {request.dueDays}일</b>
+      ) : remainingDays === undefined ? (
+        <b>{monthDayWeek(dueDate)}</b>
       ) : (
-        <time dateTime={request.dueDate} title={monthDayWeek(request.dueDate)}>
+        <time dateTime={dueDate} title={monthDayWeek(dueDate)}>
           {remainingDays}일 남음
         </time>
       )}
@@ -128,12 +146,12 @@ export function Letter({
       />
       {causeField ? (
         <label>
-          추정 원인과 근거 <span>AI 추정</span>
+          추정 원인과 근거 {byAi && <span>AI 추정</span>}
           {causeField}
         </label>
       ) : (
         <>
-          <h3>추정 원인 <span className="by">AI 추정</span></h3>
+          <h3>추정 원인 {byAi && <span className="by">AI 추정</span>}</h3>
           <p>{request.cause}</p>
         </>
       )}
@@ -145,6 +163,21 @@ export function Letter({
             </li>
           ))}
         </ul>
+      )}
+      {actualField ??
+        (request.actual && (
+          <>
+            <h3>확인한 실제 이유</h3>
+            <p>{request.actual}</p>
+          </>
+        ))}
+      {request.others && request.others.length > 0 && (
+        <>
+          <h3>다른 팀의 몫</h3>
+          <p>
+            {request.others.map(({ team: name, amount }) => `${teamName(name)} ${costChange(amount)}`).join(', ')}
+          </p>
+        </>
       )}
     </>
   )
@@ -165,7 +198,7 @@ export function Letter({
         <span>{increase < 0 ? '줄어든 비용' : '늘어난 비용'}</span>
         <strong>
           {direction && <span>{direction}</span>}
-          {Math.abs(increase).toLocaleString('ko-KR')}
+          {cost(Math.abs(increase))}
         </strong>
         {rate !== undefined && <b>{rate}%</b>}
       </div>
@@ -196,6 +229,8 @@ const HISTORY_ACTION: Partial<Record<CaseStatus, string>> = {
   drafting: '요청서 씀',
   approval_wait: '승인 요청함',
   delivered: '승인함',
+  canceled: '취소함',
+  dismissed: '이상 아님으로 닫음',
   rejected: '반려함',
   author_check: '문구 고침',
   in_progress: '처리 시작함',
@@ -223,7 +258,7 @@ export function History({ items, shownReply }: HistoryProps) {
 
             return (
               <li key={i}>
-                <b>{HISTORY_ACTION[item.status]}</b>
+                <b>{item.action ?? HISTORY_ACTION[item.status]}</b>
                 <time dateTime={item.date}>{monthDay(item.date)}</time>
                 <span>{item.who}</span>
                 {item.note && !repeated && <p>{item.note}</p>}
@@ -238,22 +273,33 @@ export function History({ items, shownReply }: HistoryProps) {
   )
 }
 
-/** 회신 기한까지 남은 날을 자로 보여 준다 */
-export function DueRuler({ request }: { request: ActionRequest }) {
-  const { dueDays, to, dueDate } = request
-  const step = Math.ceil(dueDays / 7)
+/** 회신 기한까지 남은 날을 자로 보여 준다. today 를 비우면 요청서를 만든 날부터 센다 */
+export function DueRuler({ request, today }: { request: ActionRequest; today?: string }) {
+  const { to, dueDate } = request
+  if (dueDate === null) return null
+  const now = today ?? to
+  const left = daysBetween(now, dueDate)
+  const step = Math.max(1, Math.ceil(left / 7))
   return (
     <section className="due-ruler">
-      <h2>회신까지 {dueDays}일 남았습니다</h2>
-      <ol aria-hidden="true">
-        {Array.from({ length: dueDays + 1 }, (_, n) => (
-          <li key={n} className={n === 0 ? 'now' : n === dueDays ? 'end' : ''}>
-            {(n % step === 0 || n === dueDays) && +addDays(to, n).slice(8)}
-          </li>
-        ))}
-      </ol>
+      <h2>
+        {left > 0
+          ? `회신까지 ${left}일 남았습니다`
+          : left === 0
+            ? '오늘까지 회신을 받습니다'
+            : `회신 기한이 ${-left}일 지났습니다`}
+      </h2>
+      {left > 0 && (
+        <ol aria-hidden="true">
+          {Array.from({ length: left + 1 }, (_, n) => (
+            <li key={n} className={n === 0 ? 'now' : n === left ? 'end' : ''}>
+              {(n % step === 0 || n === left) && +addDays(now, n).slice(8)}
+            </li>
+          ))}
+        </ol>
+      )}
       <p className="note">
-        오늘 {monthDayWeek(to)}, 기한 {monthDayWeek(dueDate)}
+        오늘 {monthDayWeek(now)}, 기한 {monthDayWeek(dueDate)}
       </p>
     </section>
   )
