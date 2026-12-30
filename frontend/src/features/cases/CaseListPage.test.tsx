@@ -84,7 +84,7 @@ it('끝나지 않은 건의 수와 차례, 목록을 보여 주고 누르면 상
   shown.getByText('내 차례')
   shown.getByText('새 비용')
   shown.getByText('7.6% 감소')
-  shown.getByText('담당 팀 모름')
+  shown.getByText('확인 부서 미정')
   shown.getByText('관리자 차례')
   screen.getByText('이 가운데 1건이 경고입니다.')
   const turns = screen.getAllByRole('listitem').map((item) => item.textContent)
