@@ -132,6 +132,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/cases/{case_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Case
+         * @description 건 상세. 읽기만 하고 상태는 바꾸지 않는다.
+         */
+        get: operations["read_case_api_cases__case_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/cases/{case_id}/open": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Open Case
+         * @description 작성자가 처음 연 것을 남긴다. 여러 번 불러도 된다 (F-05-01)
+         */
+        post: operations["open_case_api_cases__case_id__open_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/base-date/next": {
         parameters: {
             query?: never;
@@ -621,6 +661,34 @@ export interface components {
             /** Llm Enabled */
             llm_enabled: boolean;
         };
+        /**
+         * CaseCriteria
+         * @description 이 건의 등급에 적용한 기준. 탐지할 때의 설정이다.
+         */
+        CaseCriteria: {
+            /** Rate */
+            rate: number;
+            /** Share */
+            share: number;
+            /** Cost Limit */
+            cost_limit: number | null;
+        };
+        /** CaseDay */
+        CaseDay: {
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Cost */
+            cost: number;
+            /** Recent Cost */
+            recent_cost: number;
+            /** Expected Low */
+            expected_low: number | null;
+            /** Expected High */
+            expected_high: number | null;
+        };
         /** CaseItem */
         CaseItem: {
             /** Id */
@@ -659,6 +727,83 @@ export interface components {
          * @enum {string}
          */
         CaseKind: "increase" | "idle";
+        /**
+         * CaseNumbers
+         * @description 탐지가 계산한 숫자. 새로 생긴 비용과 안 쓰는 곳에는 없는 값이 있다.
+         */
+        CaseNumbers: {
+            /**
+             * Result Code
+             * @enum {string}
+             */
+            result_code: "normal" | "new_cost" | "short_history";
+            /** Recent Cost */
+            recent_cost: number;
+            /** Baseline Cost */
+            baseline_cost: number | null;
+            /** Increase Amount */
+            increase_amount: number;
+            /** Increase Rate */
+            increase_rate: number | null;
+            /** Share */
+            share: number | null;
+            /** Expected Cost */
+            expected_cost: number | null;
+            /** Expected Low */
+            expected_low: number | null;
+            /** Expected High */
+            expected_high: number | null;
+            /** Usage Ratio */
+            usage_ratio: number | null;
+            /** Cost Ratio */
+            cost_ratio: number | null;
+        };
+        /** CaseOut */
+        CaseOut: {
+            /** Id */
+            id: number;
+            /** Version */
+            version: number;
+            kind: components["schemas"]["CaseKind"];
+            grade: components["schemas"]["Grade"];
+            status: components["schemas"]["CaseStatus"];
+            /** Project Id */
+            project_id: string;
+            /** Service */
+            service: string;
+            /** Sku */
+            sku: string | null;
+            team: components["schemas"]["NamedRef"] | null;
+            /** Team Source */
+            team_source: ("tag" | "admin") | null;
+            /**
+             * Found Date
+             * Format: date
+             */
+            found_date: string;
+            /** Is Declining */
+            is_declining: boolean;
+            numbers: components["schemas"]["CaseNumbers"];
+            criteria: components["schemas"]["CaseCriteria"] | null;
+            /** Trend */
+            trend: components["schemas"]["CaseDay"][];
+            /** Increased Since */
+            increased_since: string | null;
+            resource_count: components["schemas"]["ResourceCount"] | null;
+            /** Shares */
+            shares: components["schemas"]["CaseShare"][];
+            investigation: components["schemas"]["InvestigationOut"];
+            /** Current Request Id */
+            current_request_id: number | null;
+            /** Allowed Actions */
+            allowed_actions: string[];
+        };
+        /** CaseShare */
+        CaseShare: {
+            team: components["schemas"]["NamedRef"] | null;
+            /** Increase Amount */
+            increase_amount: number;
+        };
         /**
          * CaseStatus
          * @enum {string}
@@ -885,6 +1030,17 @@ export interface components {
             server: string;
             /** Database */
             database: string;
+        };
+        /**
+         * InvestigationOut
+         * @description 조사 결과(원인, 근거, 확인할 점)는 원인 조사를 만들 때 더한다 (API 설계서 4.4).
+         */
+        InvestigationOut: {
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "none" | "running" | "done" | "held" | "failed" | "disabled";
         };
         /** LoadOut */
         LoadOut: {
@@ -1197,6 +1353,13 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+        };
+        /** ResourceCount */
+        ResourceCount: {
+            /** Before */
+            before: number;
+            /** After */
+            after: number;
         };
         /**
          * Role
@@ -1607,6 +1770,86 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CasesOut"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Default Response */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    read_case_api_cases__case_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                case_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CaseOut"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Default Response */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    open_case_api_cases__case_id__open_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                case_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CaseOut"];
                 };
             };
             /** @description Unprocessable Entity */
