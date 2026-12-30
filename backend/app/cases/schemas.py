@@ -6,11 +6,9 @@ from typing import Annotated, Literal
 
 from fastapi import Query
 
+from app.ai.schemas import CauseCode, InvestigationOut, InvestigationStatus
 from app.common.codes import CaseKind, CaseStatus, Grade
 from app.common.schemas import ApiModel, CostNumber, NamedRef, Page, RateNumber
-
-# none 과 disabled 는 DB 에 없고 서버가 만들어 준다 (API 설계서 4.4)
-InvestigationStatus = Literal["none", "running", "done", "held", "failed", "disabled"]
 
 
 @dataclass
@@ -103,12 +101,6 @@ class CaseShare(ApiModel):
     increase_amount: CostNumber
 
 
-class InvestigationOut(ApiModel):
-    """조사 결과(원인, 근거, 확인할 점)는 원인 조사를 만들 때 더한다 (API 설계서 4.4)."""
-
-    status: InvestigationStatus
-
-
 class CaseOut(ApiModel):
     id: int
     version: int
@@ -167,7 +159,7 @@ class BriefingItem(ApiModel):
     increase_rate: RateNumber | None
     # 이 건의 숫자를 마지막으로 고친 날까지 14일의 하루 비용. 안 쓰는 곳은 비어 있다
     daily: list[CostNumber]
-    cause_code: Literal["usage_up", "new_resource", "pricier_sku", "idle", "moved"] | None
+    cause_code: CauseCode | None
     reason: str | None
 
 

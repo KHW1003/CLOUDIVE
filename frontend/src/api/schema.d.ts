@@ -112,6 +112,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/cases/{case_id}/investigations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start Investigation
+         * @description 원인 조사를 시작한다. 바로 답하고 뒤에서 조사한다 (F-05-02).
+         */
+        post: operations["start_investigation_api_cases__case_id__investigations_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/cases/{case_id}/investigations/latest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Investigation
+         * @description 마지막 조사의 상태와 결과. 조사 중이면 화면이 3초마다 부른다.
+         */
+        get: operations["read_investigation_api_cases__case_id__investigations_latest_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/home": {
         parameters: {
             query?: never;
@@ -1173,6 +1213,28 @@ export interface components {
             /** Total */
             total: number;
         };
+        /** EvidenceOut */
+        EvidenceOut: {
+            /** Order No */
+            order_no: number;
+            /** Value */
+            value: string;
+            /** Sentence */
+            sentence: string;
+            /**
+             * Query Name
+             * @enum {string}
+             */
+            query_name: "trend" | "sku_change" | "resource_count" | "project_move" | "tag_status";
+            table: components["schemas"]["EvidenceTable"];
+        };
+        /** EvidenceTable */
+        EvidenceTable: {
+            /** Columns */
+            columns: string[];
+            /** Rows */
+            rows: (string | number | null)[][];
+        };
         /** FieldProblem */
         FieldProblem: {
             /** Field */
@@ -1227,16 +1289,36 @@ export interface components {
             /** Link */
             link: string;
         };
-        /**
-         * InvestigationOut
-         * @description 조사 결과(원인, 근거, 확인할 점)는 원인 조사를 만들 때 더한다 (API 설계서 4.4).
-         */
+        /** InvestigationOut */
         InvestigationOut: {
             /**
              * Status
              * @enum {string}
              */
             status: "none" | "running" | "done" | "held" | "failed" | "disabled";
+            /** Cause Code */
+            cause_code?: ("usage_up" | "new_resource" | "pricier_sku" | "idle" | "moved") | null;
+            /** Summary */
+            summary?: string | null;
+            /**
+             * Evidence
+             * @default []
+             */
+            evidence: components["schemas"]["EvidenceOut"][];
+            /**
+             * Other Causes
+             * @default []
+             */
+            other_causes: components["schemas"]["OtherCause"][];
+            /**
+             * Check Points
+             * @default []
+             */
+            check_points: string[];
+            /** Base Date */
+            base_date?: string | null;
+            /** Finished At */
+            finished_at?: string | null;
         };
         /** LoadOut */
         LoadOut: {
@@ -1338,6 +1420,16 @@ export interface components {
             grade: components["schemas"]["Grade"];
             /** Count */
             count: number;
+        };
+        /** OtherCause */
+        OtherCause: {
+            /**
+             * Cause Code
+             * @enum {string}
+             */
+            cause_code: "usage_up" | "new_resource" | "pricier_sku" | "idle" | "moved";
+            /** Reason */
+            reason: string;
         };
         /** Page[NoticeOut] */
         Page_NoticeOut_: {
@@ -1993,6 +2085,86 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Default Response */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    start_investigation_api_cases__case_id__investigations_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                case_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvestigationOut"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Default Response */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    read_investigation_api_cases__case_id__investigations_latest_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                case_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvestigationOut"];
+                };
             };
             /** @description Unprocessable Entity */
             422: {

@@ -8,12 +8,15 @@ import type { Schema } from '@/api/client'
 type CaseData = Schema['CaseOut']
 
 const server = vi.hoisted(() => {
+  const RUNNING = { status: 'running', evidence: [], other_causes: [], check_points: [] }
   const state = {
     found: {} as Record<string, unknown>,
     /** 열었을 때 바뀌는 값 */
     opened: {} as Record<string, unknown>,
     written: {} as Record<string, unknown>,
     events: [] as object[],
+    latest: {} as object,
+    asked: 0,
     sent: [] as { path: string; body: unknown }[],
     failed: null as { status: number; code: string; detail: string } | null,
   }
@@ -22,11 +25,19 @@ const server = vi.hoisted(() => {
     if (request.method === 'POST') {
       const text = await request.text()
       state.sent.push({ path: pathname, body: text ? JSON.parse(text) : null })
+      if (pathname.endsWith('/investigations')) {
+        state.found = { ...state.found, investigation: RUNNING, allowed_actions: ['write_request'] }
+        return Response.json(RUNNING, { status: 202 })
+      }
       if (pathname.endsWith('/requests')) {
         state.found = { ...state.found, status: state.written.status, allowed_actions: ['dismiss'] }
         return Response.json(state.written)
       }
       state.found = { ...state.found, ...state.opened }
+    }
+    if (pathname.endsWith('/latest')) {
+      state.asked += 1
+      return Response.json(state.latest)
     }
     if (pathname.endsWith('/events'))
       return Response.json({ items: state.events, total: state.events.length })
@@ -44,6 +55,9 @@ const NUMBERS: CaseData['numbers'] = {
   result_code: 'normal', recent_cost: 1284, baseline_cost: 802, increase_amount: 482, increase_rate: 0.601,
   share: 0.421, expected_cost: 810, expected_low: 724, expected_high: 880, usage_ratio: null, cost_ratio: null,
 }
+const NOT_YET: CaseData['investigation'] = {
+  status: 'disabled', evidence: [], other_causes: [], check_points: [],
+}
 const BASE: CaseData = {
   id: 12, version: 2, kind: 'increase', grade: 'warning', status: 'checked', project_id: 'pay-core', service: 'Compute',
   sku: null, team: { id: 2, name: '결제팀' }, team_source: 'tag', found_date: '2026-11-20', is_declining: false,
@@ -55,7 +69,7 @@ const BASE: CaseData = {
   ],
   increased_since: '2026-11-19', resource_count: { before: 12, after: 19 },
   shares: [{ team: { id: 2, name: '결제팀' }, increase_amount: 400 }, { team: null, increase_amount: 82 }],
-  investigation: { status: 'disabled' }, current_request_id: null, allowed_actions: ['write_request', 'dismiss'],
+  investigation: NOT_YET, current_request_id: null, allowed_actions: ['write_request', 'dismiss'],
 }
 
 async function open(change: Partial<CaseData> = {}, path = '/cases/12') {
@@ -79,7 +93,7 @@ const section = (name: string) => within(screen.getByRole('heading', { name }).c
 
 beforeEach(() => {
   queryClient.clear()
-  Object.assign(server, { opened: {}, written: {}, events: [], sent: [], failed: null })
+  Object.assign(server, { opened: {}, written: {}, events: [], sent: [], failed: null, latest: {}, asked: 0 })
 })
 afterEach(cleanup)
 
@@ -196,8 +210,72 @@ it.each([
   ['running', '조사하고 있습니다. 최대 1분이 걸립니다.'],
   ['failed', '조사하지 못했습니다. 다시 조사하거나 직접 써 주십시오.'],
 ] as const)('조사 상태가 %s 이면 그 문구를 보여 준다', async (status, text) => {
-  await open({ investigation: { status } })
+  await open({ investigation: { ...NOT_YET, status } })
   section('AI 조사 결과').getByText(text)
+})
+
+const DONE: CaseData['investigation'] = {
+  status: 'done', cause_code: 'new_resource', summary: '새 리소스가 추가되었습니다.',
+  evidence: [{
+    order_no: 1, value: '12개, 19개', sentence: '리소스가 12개에서 19개로 늘었습니다.', query_name: 'resource_count',
+    table: { columns: ['날짜', '리소스 수', '비용'], rows: [['2026-11-20', 19, 1284.5], ['2026-11-19', null, 1010987]] },
+  }],
+  other_causes: [{ cause_code: 'pricier_sku', reason: '단가가 평소와 같습니다.' }],
+  check_points: ['새 배포가 있었는지 확인해 주십시오.'], base_date: '2026-11-20', finished_at: '2026-11-20T00:01:00Z',
+}
+
+it('조사 결과와 근거의 표를 보여 준다', async () => {
+  await open({ investigation: DONE })
+  expect(title()).toBe('새 리소스가 추가되었습니다.')
+  screen.getByText('새 리소스 추가')
+  section('다른 원인이 아닌 이유').getByText('비싼 사양으로 변경')
+  screen.getByText('새 배포가 있었는지 확인해 주십시오.')
+  section('원인 조사').getByText('11월 20일까지의 비용으로 조사했습니다.')
+  // 조사할 수 없는 사람에게는 버튼을 주지 않는다
+  expect(screen.queryByRole('button', { name: '다시 조사' })).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: /12개, 19개.*조회: 리소스 수 변화/ }))
+  const cells = screen.getAllByRole('cell').map((one) => one.textContent)
+  expect(cells).toEqual(['11월 20일', '19', '1,284.5', '11월 19일', '-', '1,010,987'])
+})
+
+it('리소스 기록이 없어도 조사 결과를 보여 준다', async () => {
+  await open({ investigation: DONE, resource_count: null })
+  expect(title()).toBe('새 리소스가 추가되었습니다.')
+  expect(document.body.textContent).not.toMatch(/undefined|null|NaN|켜 둔/)
+})
+
+it('원인 조사를 누르면 조사하고, 끝나면 저절로 결과로 바뀐다', async () => {
+  server.latest = { ...NOT_YET, status: 'running' }
+  await open({ investigation: { ...NOT_YET, status: 'none' }, allowed_actions: ['investigate', 'write_request'] })
+  vi.useFakeTimers({ shouldAdvanceTime: true })
+  press('원인 조사')
+  await waitFor(() => expect(server.asked).toBe(1))
+  section('원인 조사').getByText('조사하고 있습니다. 최대 1분이 걸립니다.')
+  expect((screen.getByRole('button', { name: '다시 조사' }) as HTMLButtonElement).disabled).toBe(true)
+  expect(server.sent.map(({ path }) => path)).toEqual(['/api/cases/12/investigations'])
+
+  server.latest = DONE
+  server.found = { ...server.found, investigation: DONE, allowed_actions: ['investigate', 'write_request'] }
+  await vi.advanceTimersByTimeAsync(3000)
+  await waitFor(() => expect(title()).toBe('새 리소스가 추가되었습니다.'))
+  // 끝난 뒤에는 더 묻지 않는다
+  const asked = server.asked
+  await vi.advanceTimersByTimeAsync(9000)
+  expect(server.asked).toBe(asked)
+
+  // 다시 조사해도 앞의 결과를 끝난 것으로 보지 않는다
+  server.latest = { ...NOT_YET, status: 'running' }
+  press('다시 조사')
+  await waitFor(() => expect(server.asked).toBe(asked + 1))
+  section('원인 조사').getByText('조사하고 있습니다. 최대 1분이 걸립니다.')
+  vi.useRealTimers()
+})
+
+it('판단을 보류하면 근거 대신 확인할 점을 보여 준다', async () => {
+  await open({ investigation: { ...NOT_YET, status: 'held', check_points: ['행사가 있었는지 확인해 주십시오.'] } })
+  section('AI 조사 결과').getByText('근거가 부족해 판단을 보류했습니다.')
+  section('원인 조사').getByText('행사가 있었는지 확인해 주십시오.')
+  expect(screen.queryByText('이렇게 판단했습니다')).toBeNull()
 })
 
 it('없는 건과 권한이 없는 사람에게 이유를 보여 준다', async () => {

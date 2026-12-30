@@ -8,21 +8,25 @@ import { showToast } from '@/components/toastStore'
 import { History } from '@/features/requests/parts'
 import { toHistory } from '@/features/requests/toRequest'
 import { useEvents, useRefresh } from '@/features/requests/useRequest'
+import { monthDay } from '@/lib/format'
 import { CaseView } from './CaseView'
+import { toInvestigation } from './toInvestigation'
 
 type CaseData = Schema['CaseOut']
 
-const RESULT_LATER = '조사 결과를 보여 주는 기능을 준비하고 있습니다.'
-/** 조사 상태마다 결과 자리에 적는 말 (기능 명세서 F-05-02) */
-const INVESTIGATION_NOTE: Record<CaseData['investigation']['status'], string> = {
+type Investigated = CaseData['investigation']
+
+/** 조사 상태마다 적는 말 (기능 명세서 F-05-02) */
+const INVESTIGATION_NOTE: Record<Investigated['status'], string> = {
   none: '아직 조사하지 않았습니다.',
   running: '조사하고 있습니다. 최대 1분이 걸립니다.',
   failed: '조사하지 못했습니다. 다시 조사하거나 직접 써 주십시오.',
   disabled: 'AI를 사용하지 않는 상태입니다.',
-  // 원인 조사를 만들 때 결과로 바꾼다
-  done: RESULT_LATER,
-  held: RESULT_LATER,
+  done: '',
+  held: '근거가 부족해 판단을 보류했습니다.',
 }
+/** 조사가 끝났는지 묻는 간격(밀리초) */
+const ASK_AGAIN = 3000
 
 const caseKey = (id: number) => ['cases', id]
 const target = (id: number) => ({ params: { path: { case_id: id } } })
@@ -43,7 +47,7 @@ function OneCase({ id }: { id: number }) {
 
 function CaseDetail({ data }: { data: CaseData }) {
   const navigate = useNavigate()
-  const { numbers, criteria, status, current_request_id: requestId } = data
+  const { numbers, criteria, status, investigation, current_request_id: requestId } = data
   const can = (action: string) => data.allowed_actions.includes(action)
   useOpen(data.id, can('open'))
   const write = useWriteRequest(data)
@@ -90,10 +94,16 @@ function CaseDetail({ data }: { data: CaseData }) {
         team: share.team?.name ?? null,
         change: share.increase_amount,
       }))}
-      investigationNote={INVESTIGATION_NOTE[data.investigation.status]}
+      investigation={toInvestigation(investigation, data.resource_count)}
+      investigationNote={INVESTIGATION_NOTE[investigation.status]}
       status={status}
       foundOn={data.found_date}
-      history={events.data && <History items={toHistory(events.data.items)} />}
+      history={
+        <>
+          <InvestigationBox id={data.id} result={investigation} canStart={can('investigate')} />
+          {events.data && <History items={toHistory(events.data.items)} />}
+        </>
+      }
       pending={write.isPending}
       // 이상 아님으로 닫기(onDismiss)는 /api/cases/{id}/dismiss 가 올라온 다음에 잇는다
       onWrite={can('write_request') ? () => write.mutate() : undefined}
@@ -102,6 +112,76 @@ function CaseDetail({ data }: { data: CaseData }) {
       onHome={() => void navigate('/')}
       onList={onlyLooks ? () => void navigate('/cases') : undefined}
     />
+  )
+}
+
+/** 조사 중일 때만 그린다. 3초마다 묻고, 끝나면 건을 다시 불러온다 */
+function WaitForResult({ id }: { id: number }) {
+  const refresh = useRefresh()
+  const { data } = useQuery({
+    queryKey: [...caseKey(id), 'investigation'],
+    queryFn: () => take(api.GET('/api/cases/{case_id}/investigations/latest', target(id))),
+    refetchInterval: ASK_AGAIN,
+    // 다시 조사할 때 앞의 결과를 끝난 것으로 보지 않게 남기지 않는다
+    gcTime: 0,
+  })
+  const isOver = data !== undefined && data.status !== 'running'
+  useEffect(() => {
+    if (isOver) refresh()
+    // refresh 는 그릴 때마다 새로 만들어진다
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOver])
+  return null
+}
+
+/** 조사를 시작하는 버튼과, 판단을 보류했을 때 확인할 점 (F-05-02, F-05-03) */
+function InvestigationBox({ id, result, canStart }: {
+  id: number
+  result: Investigated
+  canStart: boolean
+}) {
+  const client = useQueryClient()
+  const start = useMutation({
+    mutationFn: () => take(api.POST('/api/cases/{case_id}/investigations', target(id))),
+    onSettled: () => client.invalidateQueries({ queryKey: caseKey(id) }),
+  })
+  const { status, summary, check_points: points, base_date: day } = result
+  const isRunning = status === 'running' || start.isPending
+  const hasResult = (status === 'done' || status === 'held') && !isRunning
+  if (!canStart && !hasResult && !isRunning) return null
+  return (
+    <section>
+      <h2>원인 조사</h2>
+      {status === 'running' && <WaitForResult id={id} />}
+      <p role="status">
+        {/* 날이 지나면 위의 숫자는 바뀌고 조사 결과는 그대로다 */}
+        {hasResult && day && `${monthDay(day)}까지의 비용으로 조사했습니다. `}
+        {INVESTIGATION_NOTE[isRunning ? 'running' : status]}
+      </p>
+      {status === 'held' && hasResult && (
+        <>
+          {summary && <p>{summary}</p>}
+          <h3>확인할 점</h3>
+          <ol className="ask">
+            {points.map((point) => (
+              <li key={point}>{point}</li>
+            ))}
+          </ol>
+        </>
+      )}
+      {(canStart || isRunning) && (
+        <p className="acts">
+          <button
+            type="button"
+            className="small-button"
+            disabled={isRunning}
+            onClick={() => start.mutate()}
+          >
+            {status === 'none' ? '원인 조사' : '다시 조사'}
+          </button>
+        </p>
+      )}
+    </section>
   )
 }
 
