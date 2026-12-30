@@ -29,6 +29,12 @@ const GROUPS = [
 ] as const satisfies { value: string; label: string; has: CaseStatus[] }[]
 export type RequestGroup = (typeof GROUPS)[number]['value']
 
+/** 주소에 적힌 묶음. 묶음 대신 상태가 적혀 있으면 그 상태가 든 묶음을 고른다 */
+export const groupOf = (group: string | null, status: string | null): RequestGroup =>
+  GROUPS.find(({ value, has }) =>
+    group ? value === group : status !== null && (has as readonly string[]).includes(status),
+  )?.value ?? 'all'
+
 const inGroup = (group: RequestGroup, { status }: RequestRow) =>
   group === 'all' ||
   (GROUPS.find(({ value }) => value === group)!.has as readonly CaseStatus[]).includes(status)

@@ -18,7 +18,7 @@ export type RequestVersion = {
   task: string
 }
 
-export type Draft = Pick<ActionRequest, 'cause' | 'task' | 'dueDays'>
+export type Draft = Pick<ActionRequest, 'cause' | 'task' | 'dueDays' | 'actual'>
 
 function changedSentences(text: string, other: string) {
   const separator = /((?<=[.!?。！？])\s+|\n+)/
@@ -34,7 +34,8 @@ function changedSentences(text: string, other: string) {
   })
 }
 
-function VersionCompare({ versions = [] }: { versions?: RequestVersion[] }) {
+/** 글의 버전 두 개를 나란히 놓고 달라진 문장에 줄을 긋는다 (F-06-11) */
+export function VersionCompare({ versions = [] }: { versions?: RequestVersion[] }) {
   const [open, setOpen] = useState(false)
   const [left, setLeft] = useState(versions.length - 2)
   const [right, setRight] = useState(versions.length - 1)
@@ -103,32 +104,45 @@ type Props = {
   /** 반려된 요청서면 그 이유 */
   rejected?: string
   /** 계산에서 나온 숫자. 여기에 없는 숫자를 쓰면 막지 않고 알려 준다 (F-06-02) */
-  knownNumbers: string[]
+  knownNumbers?: string[]
+  /** 서버가 찾은 숫자. 넘기면 knownNumbers 로 다시 세지 않는다 */
+  oddNumbers?: string[]
   onChange: (draft: Draft) => void
   onSubmit: () => void
+  /** 넘기지 않으면 저장 버튼이 없다 */
+  onSave?: () => void
+  pending?: boolean
 }
 
 /** 요청서 쓰기와 반려된 요청서 고치기 */
 export function RequestForm(props: Props) {
-  const { request, people, history, rejected, knownNumbers, onChange, onSubmit } = props
+  const { request, people, history, rejected, knownNumbers = [], onChange, onSubmit } = props
   const form = useRef<HTMLFormElement>(null)
   const [due, setDue] = useState(String(request.dueDays))
   const team = teamName(request.team)
-  const { cause, task, dueDays } = request
+  const { cause, task, dueDays, actual, byAi = true } = request
+  const change = (part: Partial<Draft>) => onChange({ cause, task, dueDays, ...(actual !== undefined && { actual }), ...part })
   const dueOk = Number.isInteger(+due) && +due >= DUE.min && +due <= DUE.max
-  const odd = (cause.match(/\d[\d,]*/g) ?? []).filter((found) => !knownNumbers.includes(found))
+  const odd =
+    props.oddNumbers ??
+    (cause.match(/\d[\d,]*/g) ?? []).filter((found) => !knownNumbers.includes(found))
 
   const requestApproval = () => {
     const sheet = form.current
     if (!sheet) return
-    for (const field of sheet.querySelectorAll('textarea')) {
+    for (const field of sheet.querySelectorAll<HTMLTextAreaElement>('textarea[required]')) {
       if (field.value.trim()) continue
-      field.setCustomValidity('내용을 적어 주십시오.')
+      field.setCustomValidity('꼭 써야 하는 칸입니다.')
       field.focus()
       field.reportValidity()
       return
     }
     if (sheet.reportValidity()) onSubmit()
+  }
+  // 쓰는 중에는 빈칸이 있어도 저장할 수 있다. 회신 기한만 맞는지 본다
+  const save = () => {
+    if (dueOk) props.onSave?.()
+    else form.current?.querySelector<HTMLInputElement>('input[type=number]')?.reportValidity()
   }
 
   return (
@@ -136,12 +150,14 @@ export function RequestForm(props: Props) {
       <PageHead
         title={
           rejected === undefined
-            ? `${team}에 보낼 요청서 초안을 준비했습니다.`
+            ? byAi
+              ? `${team}에 보낼 요청서 초안을 준비했습니다.`
+              : `${team}에 보낼 요청서를 써 주십시오.`
             : '요청서가 반려되었습니다. 이유를 확인해 주십시오.'
         }
         sub={
           rejected ??
-          '숫자는 기준일 값으로 고정했습니다. 원인과 요청할 일을 확인하고 고치십시오.'
+          `숫자는 기준일 값으로 고정했습니다. 원인과 요청할 일을 ${byAi ? '확인하고 고치십시오.' : '적어 주십시오.'}`
         }
       />
       <form
@@ -159,12 +175,12 @@ export function RequestForm(props: Props) {
           people={people}
           taskField={
             <label>
-              요청할 일 <span>AI 초안</span>
+              요청할 일 {byAi && <span>AI 초안</span>}
               <textarea
                 rows={4}
                 required
                 value={task}
-                onChange={(event) => onChange({ cause, task: event.target.value, dueDays })}
+                onChange={(event) => change({ task: event.target.value })}
               />
             </label>
           }
@@ -173,8 +189,20 @@ export function RequestForm(props: Props) {
               rows={4}
               required
               value={cause}
-              onChange={(event) => onChange({ cause: event.target.value, task, dueDays })}
+              onChange={(event) => change({ cause: event.target.value })}
             />
+          }
+          actualField={
+            actual !== undefined && (
+              <label>
+                확인한 실제 이유 (쓰지 않아도 됩니다)
+                <textarea
+                  rows={2}
+                  value={actual}
+                  onChange={(event) => change({ actual: event.target.value })}
+                />
+              </label>
+            )
           }
         >
           <label className="days">
@@ -187,18 +215,20 @@ export function RequestForm(props: Props) {
               onChange={(event) => {
                 setDue(event.target.value)
                 const days = event.target.valueAsNumber
-                if (event.target.validity.valid) onChange({ cause, task, dueDays: days })
+                if (event.target.validity.valid) change({ dueDays: days })
               }}
             />
             일
             <output>
               {dueOk
-                ? `${monthDayWeek(addDays(request.to, +due))}까지`
-                : `${DUE.min}일부터 ${DUE.max}일까지 정할 수 있습니다.`}
+                ? request.dueDate
+                  ? `${monthDayWeek(addDays(request.to, +due))}까지`
+                  : '승인되어 전달한 날부터 셉니다.'
+                : `${DUE.min}일부터 ${DUE.max}일까지 고를 수 있습니다.`}
             </output>
           </label>
           <p className="warn" hidden={odd.length === 0}>
-            계산한 값에 없는 숫자가 있습니다: {odd.join(', ')}
+            계산한 값과 다른 숫자가 있습니다: {odd.join(', ')}
           </p>
           {props.versions && props.versions.length >= 2 && (
             <VersionCompare key={props.versions.length} versions={props.versions} />
@@ -207,7 +237,12 @@ export function RequestForm(props: Props) {
         <History items={history} />
       </form>
       <Decide text={`승인받기 전에는 ${team}에 보이지 않습니다.`}>
-        <Button primary onClick={requestApproval}>
+        {props.onSave && (
+          <Button pending={props.pending} onClick={save}>
+            저장하기
+          </Button>
+        )}
+        <Button primary pending={props.pending} onClick={requestApproval}>
           승인 요청하기
         </Button>
       </Decide>

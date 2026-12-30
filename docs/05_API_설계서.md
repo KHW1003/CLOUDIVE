@@ -2,7 +2,7 @@
 
 | 항목 | 내용 |
 |---|---|
-| 문서 버전 | 1.19 |
+| 문서 버전 | 1.20 |
 | 작성일 | 2026-12-23 |
 | 작성 | 해원 |
 | 검토 | 목산, 세환, 채은 |
@@ -336,7 +336,7 @@
 
 ```json
 {
-  "id": 31, "case_id": 12, "request_no": 1, "version": 5, "status": "drafting",
+  "id": 31, "case_id": 12, "request_no": 1, "version": 5, "status": "drafting", "grade": "warning",
   "title": "결제 Compute 비용 증가 확인 요청",
   "author": {"id": 1, "name": "김작성"}, "approver": null,
   "team": {"id": 2, "name": "결제팀"},
@@ -344,7 +344,7 @@
   "numbers": {"recent_cost": 1284, "baseline_cost": 802, "increase_amount": 482, "increase_rate": 0.601},
   "other_shares": null,
   "due_days": 7, "delivered_date": null, "due_date": null, "is_overdue": false,
-  "waiting_since": null, "reject_reason": null, "reply_note": null,
+  "waiting_since": null, "reject_reason": null, "cancel_reason": null, "reply_note": null,
   "versions": [
     {"version_no": 1, "written_by": "ai", "user_name": null,
      "cause_text": "새 리소스가 추가되어 비용이 늘었습니다.", "actual_reason": null,
@@ -613,5 +613,6 @@ frontend/src/
 | 1.15 | 2026-12-30 | 월간 보고서(4.10)에 기간(`a_from` ~ `b_to`)과 서비스별 비용 `services`를 더하고, 이번 달을 견주는 방법을 적음 |
 | 1.16 | 2026-12-30 | 요청서 목록에 `title` `author` `increase_amount` `waiting_since`를 더하고, 이력의 응답을 적음(4.9). 승인함에 증가액, 쓴 사람, 기다린 날을 보여 주기 위해서다 |
 | 1.17 | 2026-12-30 | 담당 팀 지정(4.10)이 받는 값과 주는 값을 적음 |
-| 1.18 | 2026-12-30 | "담당 팀"을 "확인 부서"로 바꿈. 책임이 정해진 팀이 아니라 확인을 요청하는 곳이기 때문이다. **팀 동의 전** |
-| 1.19 | 2026-12-30 | (2.4, 3.4) 처리 불가 회신을 받으면 확인 부서를 다시 지정할 수 있게 함. **팀 동의 전** |
+| 1.18 | 2026-12-30 | 요청서 응답에 `grade`와 `cancel_reason`을 더함(4.5). 화면이 경고와 주의를 나누고, 받는 팀이 취소한 이유를 보는 데 쓴다 |
+| 1.19 | 2026-12-30 | "담당 팀"을 "확인 부서"로 바꿈. 책임이 정해진 팀이 아니라 확인을 요청하는 곳이기 때문이다. **팀 동의 전** |
+| 1.20 | 2026-12-30 | (2.4, 3.4) 처리 불가 회신을 받으면 확인 부서를 다시 지정할 수 있게 함. **팀 동의 전** |

@@ -327,12 +327,15 @@ def read_request(db: Session, request: Request, user: User) -> RequestOut:
     if user.role == Role.RECEIVER:
         versions = versions[-1:]
 
-    waiting = rejected = None
+    waiting = rejected = canceled = None
     if status in (CaseStatus.APPROVAL_WAIT, CaseStatus.AUTHOR_CHECK):
         waiting = repository.find_last_event(db, request.id, status)
     # 고쳐 쓰는 동안에도 반려된 이유를 보여 준다 (F-06-07)
     if status in (CaseStatus.REJECTED, CaseStatus.DRAFTING):
         rejected = repository.find_last_event(db, request.id, CaseStatus.REJECTED)
+    # 받는 팀은 이력을 볼 수 없어서 취소한 이유를 여기에 담는다
+    if status == CaseStatus.CANCELED:
+        canceled = repository.find_last_event(db, request.id, status)
 
     return RequestOut(
         id=request.id,
@@ -340,6 +343,7 @@ def read_request(db: Session, request: Request, user: User) -> RequestOut:
         request_no=request.request_no,
         version=case.version,
         status=status,
+        grade=case.grade,
         title=request.title,
         project_id=case.project_id,
         service=case.service,
@@ -359,6 +363,7 @@ def read_request(db: Session, request: Request, user: User) -> RequestOut:
         is_overdue=_is_overdue(request, status, get_base_date(db)),
         waiting_since=waiting.base_date if waiting else None,
         reject_reason=rejected.reason if rejected else None,
+        cancel_reason=canceled.reason if canceled else None,
         reply_note=request.reply_note,
         versions=versions,
         number_warnings=_number_warnings(request, versions),
