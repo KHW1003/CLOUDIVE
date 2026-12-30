@@ -1,4 +1,4 @@
-/** S-14 설정. 공용 설정은 작성자에게만, 화면 모드는 모두에게 보인다 */
+/** S-14 설정. 공용 설정은 작성자에게만, 화면 모드와 도시 그래픽은 모두에게 보인다 */
 import { useState, type ReactNode } from 'react'
 import { RuleChart, type Rules, type RuleSpot } from '@/components/charts/RuleChart'
 import { Button } from '@/components/Button'
@@ -6,6 +6,7 @@ import { ConfirmDialog } from '@/components/Dialog'
 import { Seg } from '@/components/Filters'
 import { Decide, Figure, PageHead } from '@/components/PageHead'
 import { monthDay } from '@/lib/format'
+import { has3D, setGraphic, useGraphic } from '@/lib/look'
 import type { Theme } from '@/lib/theme'
 import {
   changedKeys,
@@ -36,7 +37,8 @@ type Common = {
 
 type Props = { theme: Theme; onTheme: (theme: Theme) => void; common?: Common }
 
-function ThemeSetting({ theme, onTheme }: Omit<Props, 'common'>) {
+function PersonalSettings({ theme, onTheme }: Omit<Props, 'common'>) {
+  const graphic = useGraphic()
   return (
     <section>
       <h2>개인 설정</h2>
@@ -53,12 +55,32 @@ function ThemeSetting({ theme, onTheme }: Omit<Props, 'common'>) {
           ]}
         />
       </div>
+      <div className="setting">
+        <span>
+          도시 그래픽
+          <small>
+            {graphic === 'strong' && !has3D()
+              ? '이 브라우저에서는 강함을 쓸 수 없어 중간으로 보여 줍니다.'
+              : '3D 모델 강도'}
+          </small>
+        </span>
+        <Seg
+          label="도시 그래픽"
+          value={graphic}
+          onChange={setGraphic}
+          options={[
+            { value: 'weak', label: '약함' },
+            { value: 'middle', label: '중간' },
+            { value: 'strong', label: '강함' },
+          ]}
+        />
+      </div>
     </section>
   )
 }
 
 export function SettingsView({ theme, onTheme, common }: Props) {
-  const personal = <ThemeSetting theme={theme} onTheme={onTheme} />
+  const personal = <PersonalSettings theme={theme} onTheme={onTheme} />
   return common ? (
     <CommonSettings {...common} personal={personal} />
   ) : (

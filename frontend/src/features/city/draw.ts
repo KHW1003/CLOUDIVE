@@ -5,6 +5,8 @@ import type { Block, Cell, Land } from './plan'
 export type Point = { x: number; y: number }
 export type Building = {
   id: string
+  /** Compute, Storage, Network. 도시 그래픽이 중간이나 강함일 때 건물의 모양을 정한다 */
+  service: string
   recent: number
   /** 지난 4주 평균. 넘은 만큼이 늘어난 비용이다 */
   average: number
@@ -14,13 +16,15 @@ export type Building = {
 /** 한 칸을 오른쪽 아래(i)와 왼쪽 아래(j)로 갈 때의 자리 */
 const U = { x: 78, y: 30 }
 const V = { x: -61, y: 38 }
-const FLAT = Math.sqrt((U.y * V.y) / (-U.x * V.x))
+export const FLAT = Math.sqrt((U.y * V.y) / (-U.x * V.x))
 /** 눕히기 전 땅에서 잰 한 칸의 길이 */
-const LONG = { i: Math.hypot(U.x, U.y / FLAT), j: Math.hypot(V.x, V.y / FLAT) }
+export const LONG = { i: Math.hypot(U.x, U.y / FLAT), j: Math.hypot(V.x, V.y / FLAT) }
 /** 내려다보는 각도 */
 export const TILT = Math.asin(FLAT)
 /** 알림 기준. 투명한 상자의 높이다 */
 export const LIMIT = 1.3
+/** 건물이 한 칸에서 차지하는 몫 */
+export const SPREAD = 0.85
 /** 가장 비싼 건물의 높이와, 그 위의 이름표 자리, 앞쪽 길과 팀 이름 자리 */
 const TALLEST = 178
 const ABOVE = 60
@@ -33,7 +37,8 @@ const NAMES = [
   'district-active', 'building-left', 'building-right', 'building-top', 'building-line',
   'building-line-dark', 'building-roof', 'building-edge', 'expected', 'warning', 'warning-face',
   'warning-side', 'warning-stripe', 'warning-roof', 'caution', 'caution-face', 'caution-side',
-  'caution-stripe', 'caution-roof', 'grid-opacity', 'edge-weight', 'edge-opacity', 'fade', 'beam',
+  'caution-stripe', 'caution-roof',
+  'warning-plain', 'warning-deep', 'caution-plain', 'caution-deep', 'grid-opacity', 'edge-weight', 'edge-opacity', 'fade', 'beam',
 ] as const
 export type Palette = Record<(typeof NAMES)[number], string>
 
@@ -49,9 +54,9 @@ const mix = (a: Point, b: Point, t: number): Point => ({
   x: a.x + (b.x - a.x) * t,
   y: a.y + (b.y - a.y) * t,
 })
-const lift = (p: Point, height: number): Point => ({ x: p.x, y: p.y - height })
+export const lift = (p: Point, height: number): Point => ({ x: p.x, y: p.y - height })
 
-type Quad = [Point, Point, Point, Point]
+export type Quad = [Point, Point, Point, Point]
 /** 도시를 어느 쪽으로 돌려도 0 은 뒤, 1 은 오른쪽, 2 는 앞, 3 은 왼쪽 꼭짓점이 되게 맞춘다 */
 function facing(quad: Quad) {
   const front = quad.indexOf(quad.reduce((a, b) => (b.y > a.y ? b : a)))
@@ -159,7 +164,7 @@ export function standUp(
       const building = buildings.get(id)
       if (!building) return []
       const center = view.at(cell)
-      const { quad: base, crossed } = facing(corners(center, view.u, view.v, 0.85))
+      const { quad: base, crossed } = facing(corners(center, view.u, view.v, SPREAD))
       const height = heightOf(building.recent, most, view.scale)
       const roof = base.map((p) => lift(p, height)) as Quad
       const limit = Math.max(height, heightOf(building.average * LIMIT, most, view.scale))
@@ -198,7 +203,7 @@ export function isInside(p: Point, shape: Point[]) {
   return inside
 }
 
-type Pen = CanvasRenderingContext2D
+export type Pen = CanvasRenderingContext2D
 
 export function trace(pen: Pen, points: Point[], close = false) {
   pen.beginPath()
@@ -206,6 +211,7 @@ export function trace(pen: Pen, points: Point[], close = false) {
   if (close) pen.closePath()
 }
 function line(pen: Pen, points: Point[], color: string, weight = 1, opacity = 1) {
+  if (opacity <= 0) return
   pen.save()
   pen.globalAlpha *= opacity
   pen.strokeStyle = color
@@ -323,13 +329,13 @@ function face(pen: Pen, bottom: [Point, Point], top: [Point, Point], color: stri
 
 const mixed = new Map<string, string>()
 /** 두 색 사이. 벽이 향하는 쪽에 따라 밝은 벽과 어두운 벽 사이를 부드럽게 오간다 */
-function blend(a: string, b: string, t: number) {
-  const step = Math.round(t * 24)
-  const key = a + b + step
+export function blend(a: string, b: string, t: number, steps = 24) {
+  const step = Math.round(t * steps)
+  const key = `${a}${b}${step}/${steps}`
   let color = mixed.get(key)
   if (!color) {
     const part = (hex: string, n: number) => parseInt(hex.slice(1 + n * 2, 3 + n * 2), 16)
-    const parts = [0, 1, 2].map((n) => Math.round(part(a, n) + ((part(b, n) - part(a, n)) * step) / 24))
+    const parts = [0, 1, 2].map((n) => Math.round(part(a, n) + ((part(b, n) - part(a, n)) * step) / steps))
     color = `rgb(${parts.join(' ')})`
     mixed.set(key, color)
   }
@@ -350,7 +356,8 @@ export function fade(pen: Pen, palette: Palette, { base, roof, outline }: Standi
   line(pen, [base[2], roof[2]], palette['building-edge'], ...edge)
 }
 
-export function drawBuilding(pen: Pen, palette: Palette, building: Standing, most: number, view: View, focus: boolean) {
+/** floor 는 땅에 닿는 선이 보이는 정도 */
+export function drawBuilding(pen: Pen, palette: Palette, building: Standing, most: number, view: View, focus: boolean, floor: number) {
   const { base, roof, grade, recent, average } = building
   const up = (value: number) => base.map((p) => lift(p, heightOf(value, most, view.scale))) as Quad
   const usual = up(average)
@@ -374,7 +381,7 @@ export function drawBuilding(pen: Pen, palette: Palette, building: Standing, mos
     line(pen, [base[n], over ? usual[n] : roof[n]], edge, focus ? 1.4 : weight, focus ? 1 : strong)
     if (over) line(pen, [usual[n], roof[n]], palette[`${grade}-roof`], 0.95, 0.95)
   }
-  line(pen, [base[3], base[2], base[1]], edge, weight, strong)
+  line(pen, [base[3], base[2], base[1]], edge, weight, strong * floor)
 
   // 지붕
   const top = over
@@ -382,7 +389,7 @@ export function drawBuilding(pen: Pen, palette: Palette, building: Standing, mos
     : { fill: palette['building-top'], line: palette['building-roof'], edge: palette['building-edge'] }
   fill(pen, roof, top.fill)
   const [a, b, c, d] = building.crossed ? [roof[1], roof[2], roof[3], roof[0]] : roof
-  const rows = Math.max(4, Math.floor((LONG.j * 0.85 * view.scale * 0.73) / gap))
+  const rows = Math.max(4, Math.floor((LONG.j * SPREAD * view.scale * 0.73) / gap))
   for (let n = 1; n < rows; n++) {
     line(pen, [mix(a, d, n / rows), mix(b, c, n / rows)], top.line, 0.8, over ? 0.85 : 0.68)
   }
@@ -400,6 +407,24 @@ export function drawBuilding(pen: Pen, palette: Palette, building: Standing, mos
     line(pen, [...building.outline, building.outline[0]!], palette.ink, 1.75)
     line(pen, [roof[3], roof[2], roof[1]], palette.ink, 1.1, 0.85)
   }
+}
+
+/** 도시가 도는 동안 건물의 불투명도. 외곽선은 옅어지지 않는다 */
+export const VEIL = 0.6
+
+/** 도는 동안 옅어진 건물 위에 또렷하게 남기는 외곽선. 땅에 닿는 선은 긋지 않는다 */
+export function drawEdges(pen: Pen, palette: Palette, building: Standing, most: number, view: View, focus: boolean, opacity: number) {
+  const { base, roof, grade, recent, average } = building
+  const over = grade !== null && recent > average
+  const usual = over ? (base.map((p) => lift(p, heightOf(average, most, view.scale))) as Quad) : roof
+  const plain = palette[focus ? 'ink' : 'building-edge']
+  const top = over ? palette[`${grade}-roof`] : plain
+  const weight = focus ? 1.75 : 1.1
+  for (const n of [1, 2, 3] as const) {
+    line(pen, [base[n], usual[n]], plain, weight, opacity)
+    if (over) line(pen, [usual[n], roof[n]], top, weight, opacity)
+  }
+  line(pen, [...roof, roof[0]], top, weight, opacity)
 }
 
 /** 손전등 불빛: 건물 벽을 아래에서 위로 훑는다 */
