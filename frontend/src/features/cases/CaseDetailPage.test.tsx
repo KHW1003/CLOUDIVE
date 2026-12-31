@@ -1,5 +1,5 @@
 import { QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { createMemoryRouter } from 'react-router'
 import { RouterProvider } from 'react-router/dom'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
@@ -18,6 +18,8 @@ const server = vi.hoisted(() => {
     latest: {} as object,
     asked: 0,
     sent: [] as { path: string; body: unknown }[],
+    /** 초안을 부르면 돌려줄 답 */
+    draft: async () => Response.json({}),
     failed: null as { status: number; code: string; detail: string } | null,
   }
   vi.stubGlobal('fetch', async (request: Request) => {
@@ -29,6 +31,7 @@ const server = vi.hoisted(() => {
         state.found = { ...state.found, investigation: RUNNING, allowed_actions: ['write_request'] }
         return Response.json(RUNNING, { status: 202 })
       }
+      if (pathname.endsWith('/draft')) return state.draft()
       if (pathname.endsWith('/requests')) {
         state.found = { ...state.found, status: state.written.status, allowed_actions: ['dismiss'] }
         return Response.json(state.written)
@@ -41,6 +44,7 @@ const server = vi.hoisted(() => {
     }
     if (pathname.endsWith('/events'))
       return Response.json({ items: state.events, total: state.events.length })
+    if (pathname.startsWith('/api/requests/')) return Response.json({ version: 3 })
     if (state.failed) return Response.json(state.failed, { status: state.failed.status })
     return Response.json(state.found)
   })
@@ -49,6 +53,7 @@ const server = vi.hoisted(() => {
 
 import { queryClient } from '@/api/queryClient'
 import { Toast } from '@/components/Toast'
+import { hideToast } from '@/components/toastStore'
 import { CaseDetailPage } from './CaseDetailPage'
 
 const NUMBERS: CaseData['numbers'] = {
@@ -94,8 +99,12 @@ const section = (name: string) => within(screen.getByRole('heading', { name }).c
 beforeEach(() => {
   queryClient.clear()
   Object.assign(server, { opened: {}, written: {}, events: [], sent: [], failed: null, latest: {}, asked: 0 })
+  server.draft = async () => Response.json({})
 })
-afterEach(cleanup)
+afterEach(() => {
+  cleanup()
+  hideToast()
+})
 
 it('숫자와 기준, 추이, 리소스 수, 팀별 몫을 보여 준다', async () => {
   await open()
@@ -124,13 +133,44 @@ it('확인 전인 건을 작성자가 열면 한 번 남기고 확인함으로 �
   expect(server.sent).toEqual([{ path: '/api/cases/12/open', body: null }])
 })
 
-it('요청서를 쓰면 받은 version 을 보내고 요청서 화면으로 간다', async () => {
+it('요청서를 쓰면 AI 초안까지 받고 요청서 화면으로 간다', async () => {
   server.written = { request_id: 31, status: 'drafting' }
   const router = await open()
   press('요청서 쓰기')
   await screen.findByText('다른 화면')
   expect(router.state.location.pathname).toBe('/requests/31')
-  expect(server.sent).toEqual([{ path: '/api/cases/12/requests', body: { version: 2 } }])
+  expect(server.sent).toEqual([
+    { path: '/api/cases/12/requests', body: { version: 2 } },
+    { path: '/api/requests/31/draft', body: { version: 3 } },
+  ])
+  expect(document.querySelector('#toast.on')).toBeNull()
+})
+
+it.each([
+  ['llm_failed', '초안을 쓰지 못했습니다. 직접 써 주십시오.', true],
+  ['llm_disabled', 'AI를 사용하지 않는 상태입니다.', false],
+])('초안을 못 받아도 요청서 화면으로 간다 (%s)', async (code, detail, isShown) => {
+  server.written = { request_id: 31, status: 'drafting' }
+  server.draft = async () => Response.json({ status: 503, code, detail, fields: [] }, { status: 503 })
+  const router = await open()
+  press('요청서 쓰기')
+  await screen.findByText('다른 화면')
+  expect(router.state.location.pathname).toBe('/requests/31')
+  expect(document.querySelector('#toast.on')?.textContent).toBe(isShown ? detail : undefined)
+})
+
+it('초안을 기다리다 다른 화면으로 가면 끌려오지 않는다', async () => {
+  let finish = () => {}
+  server.written = { request_id: 31, status: 'drafting' }
+  server.draft = () => new Promise((done) => (finish = () => done(Response.json({}))))
+  const router = await open()
+  press('요청서 쓰기')
+  await screen.findByText('초안을 쓰고 있습니다. 최대 1분이 걸립니다.')
+  await waitFor(() => expect(server.sent).toHaveLength(2))
+  await act(() => router.navigate('/costs'))
+  await act(async () => finish())
+  await waitFor(() => expect(queryClient.isMutating()).toBe(0))
+  expect(router.state.location.pathname).toBe('/costs')
 })
 
 it('확인 부서가 미정이면 관리자에게 알리고 이 화면에 남는다', async () => {

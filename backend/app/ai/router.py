@@ -1,11 +1,11 @@
-"""AI 조사와 기록 API (담당 세환). 만들 것: 초안"""
+"""AI 조사와 기록 API (담당 세환)"""
 
 from datetime import date
 from typing import Annotated
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Query
 
-from app.ai import calls, service
+from app.ai import calls, drafts, service
 from app.ai.schemas import InvestigationOut, LlmCallDetailOut, LlmCallOut, LlmUsageOut
 from app.auth.models import User
 from app.cases.models import Case
@@ -14,6 +14,8 @@ from app.common.db import DbSession
 from app.common.errors import ApiError
 from app.common.schemas import Page, Paging
 from app.common.security import require_role
+from app.requests.schemas import RequestOut, VersionIn
+from app.requests.service import read_request
 
 router = APIRouter(tags=["AI 조사와 기록"])
 
@@ -44,6 +46,18 @@ def read_investigation(case_id: int, db: DbSession) -> InvestigationOut:
     if db.get(Case, case_id) is None:
         raise ApiError("not_found")
     return service.read_investigation(db, case_id)
+
+
+@router.post("/requests/{request_id}/draft")
+def write_draft(request_id: int, body: VersionIn, user: Writer, db: DbSession) -> RequestOut:
+    """AI 초안을 받아 첫 글로 남긴다. 끝날 때까지 최대 1분 기다린다 (F-06-01)."""
+    question = drafts.prepare(db, request_id, user, body.version)
+    # LLM 을 기다리는 동안 DB 연결을 잡고 있지 않는다
+    db.commit()
+    answer = drafts.ask(question)
+    request = drafts.save(db, request_id, user, body.version, answer)
+    db.commit()
+    return read_request(db, request, user)
 
 
 @router.get("/llm-calls", dependencies=ONLY_ADMIN)

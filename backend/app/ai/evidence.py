@@ -27,6 +27,7 @@ from app.detection.rules import NEEDED_DAYS, PAST_DAYS, RECENT_DAYS, to_increase
 TABLE_DAYS = 14
 MAX_ROWS = 6
 NO_TAG, NO_SKU = "태그 없음", "sku 없음"
+OTHERS_PRICE = "다른 프로젝트의 단가"
 
 Cell = str | int | float | None
 
@@ -87,9 +88,9 @@ def _trend(db: Session, case: Case, span: Span) -> Result:
     recent = sum((cost for day, cost in costs.items() if day >= span.recent_start), Decimal(0))
     past = sum(costs.values(), Decimal(0)) - recent
     days = [span.end - timedelta(days=back) for back in reversed(range(TABLE_DAYS))]
-    rows = [[day.isoformat(), _round(costs.get(day, Decimal(0)))] for day in days]
+    rows = [[day.isoformat(), round_to(costs.get(day, Decimal(0)))] for day in days]
     return (
-        f"{_round(_weekly(past)):,}, {_round(recent):,}",
+        f"{round_to(_weekly(past)):,}, {round_to(recent):,}",
         ["날짜", "하루 비용"],
         rows if costs else [],
     )
@@ -111,9 +112,9 @@ def _sku_change(db: Session, case: Case, span: Span) -> Result:
     rows = [
         [
             row.sku or NO_SKU,
-            *(_round(usage, 1) for usage in _usages(row)),
-            _round(_weekly(row.past_cost)),
-            _round(row.recent_cost),
+            *(round_to(usage, 1) for usage in _usages(row)),
+            round_to(_weekly(row.past_cost)),
+            round_to(row.recent_cost),
             _price(row.past_cost, row.past_usage),
             _price(row.recent_cost, row.recent_usage),
             _price(*others.get(row.sku, (None, None))),
@@ -128,9 +129,9 @@ def _sku_change(db: Session, case: Case, span: Span) -> Result:
         "최근 7일 비용",
         "평소 단가",
         "최근 단가",
-        "다른 프로젝트의 단가",
+        OTHERS_PRICE,
     ]
-    return f"{_round(share, 1)}%", columns, rows[:MAX_ROWS]
+    return f"{round_to(share, 1)}%", columns, rows[:MAX_ROWS]
 
 
 def _usages(row: Row) -> tuple[Decimal | None, Decimal | None]:
@@ -179,7 +180,7 @@ def _project_move(db: Session, case: Case, span: Span) -> Result:
         return "", [], []
     changes = {name: to_increase(recent, past) for name, (recent, past) in costs.items()}
     fallen = sorted(
-        (name for name in costs if name != case.project_id and _round(changes[name]) < 0),
+        (name for name in costs if name != case.project_id and round_to(changes[name]) < 0),
         key=lambda name: (changes[name], name),
     )
     names = [case.project_id, *fallen[: MAX_ROWS - 1]]
@@ -206,7 +207,7 @@ def _tag_status(db: Session, case: Case, span: Span) -> Result:
         for team_id, amounts in ordered
     ]
     return (
-        f"{_round(no_tag / total * 100, 1) if total > 0 else 0}%",
+        f"{round_to(no_tag / total * 100, 1) if total > 0 else 0}%",
         ["팀", *COST_COLUMNS],
         rows[:MAX_ROWS],
     )
@@ -216,7 +217,7 @@ COST_COLUMNS = ("평소 한 주 비용", "최근 7일 비용", "늘어난 비용
 
 
 def _cost_cells(recent: Decimal, past: Decimal) -> Sequence[Cell]:
-    return _round(_weekly(past)), _round(recent), _round(to_increase(recent, past))
+    return round_to(_weekly(past)), round_to(recent), round_to(to_increase(recent, past))
 
 
 def _weekly(past: Decimal | None) -> Decimal | None:
@@ -225,10 +226,10 @@ def _weekly(past: Decimal | None) -> Decimal | None:
 
 def _price(cost: Decimal | None, usage: Decimal | None) -> int | float | None:
     """한 단위의 값. 사용량을 모르거나 0이면 없다."""
-    return _round(cost / usage, 2) if cost is not None and usage else None
+    return round_to(cost / usage, 2) if cost is not None and usage else None
 
 
-def _round(value: Decimal | None, digits: int = 0) -> int | float | None:
+def round_to(value: Decimal | None, digits: int = 0) -> int | float | None:
     """화면과 LLM 에 똑같이 보이도록 여기에서 자릿수를 맞춘다."""
     if value is None:
         return None
@@ -237,5 +238,5 @@ def _round(value: Decimal | None, digits: int = 0) -> int | float | None:
 
 
 def _change(value: Decimal) -> str:
-    amount = _round(value)
+    amount = round_to(value)
     return f"{'▲' if amount > 0 else '▼' if amount < 0 else ''}{abs(amount):,}"
