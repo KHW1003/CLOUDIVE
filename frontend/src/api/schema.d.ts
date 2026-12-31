@@ -152,6 +152,86 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/requests/{request_id}/draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Write Draft
+         * @description AI 초안을 받아 첫 글로 남긴다. 끝날 때까지 최대 1분 기다린다 (F-06-01).
+         */
+        post: operations["write_draft_api_requests__request_id__draft_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/llm-calls": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Calls
+         * @description AI 호출 기록. 날짜는 기준일이 아니라 실제로 부른 날(한국 시각)이다 (F-12-01).
+         */
+        get: operations["read_calls_api_llm_calls_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/llm-calls/{call_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Call
+         * @description 보낸 글과 받은 글 (F-12-01).
+         */
+        get: operations["read_call_api_llm_calls__call_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/llm-usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Usage
+         * @description 오늘까지 14일의 날짜별 호출 수, 토큰, 비용 (F-12-02).
+         */
+        get: operations["read_usage_api_llm_usage_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/home": {
         parameters: {
             query?: never;
@@ -1320,6 +1400,89 @@ export interface components {
             /** Finished At */
             finished_at?: string | null;
         };
+        /** LlmCallDetailOut */
+        LlmCallDetailOut: {
+            /** Id */
+            id: number;
+            /**
+             * Called At
+             * Format: date-time
+             */
+            called_at: string;
+            purpose: components["schemas"]["LlmPurpose"];
+            /** Model */
+            model: string;
+            /** Prompt Version */
+            prompt_version: string;
+            /** Seconds */
+            seconds: number;
+            /** Ok */
+            ok: boolean;
+            /** Tokens */
+            tokens: number | null;
+            /** Cost */
+            cost: number | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "success" | "failed" | "timeout" | "wrong_number";
+            /** Input */
+            input: string;
+            /** Output */
+            output: string | null;
+            /** Error Message */
+            error_message: string | null;
+        };
+        /** LlmCallOut */
+        LlmCallOut: {
+            /** Id */
+            id: number;
+            /**
+             * Called At
+             * Format: date-time
+             */
+            called_at: string;
+            purpose: components["schemas"]["LlmPurpose"];
+            /** Model */
+            model: string;
+            /** Prompt Version */
+            prompt_version: string;
+            /** Seconds */
+            seconds: number;
+            /** Ok */
+            ok: boolean;
+            /** Tokens */
+            tokens: number | null;
+            /** Cost */
+            cost: number | null;
+        };
+        /**
+         * LlmPurpose
+         * @enum {string}
+         */
+        LlmPurpose: "investigate" | "request_draft" | "briefing" | "monthly";
+        /** LlmUsageDay */
+        LlmUsageDay: {
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Calls */
+            calls: number;
+            /** Failed */
+            failed: number;
+            /** Tokens */
+            tokens: number;
+            /** Cost */
+            cost: number;
+        };
+        /** LlmUsageOut */
+        LlmUsageOut: {
+            /** Items */
+            items: components["schemas"]["LlmUsageDay"][];
+        };
         /** LoadOut */
         LoadOut: {
             /** Raw Rows */
@@ -1430,6 +1593,17 @@ export interface components {
             cause_code: "usage_up" | "new_resource" | "pricier_sku" | "idle" | "moved";
             /** Reason */
             reason: string;
+        };
+        /** Page[LlmCallOut] */
+        Page_LlmCallOut_: {
+            /** Items */
+            items: components["schemas"]["LlmCallOut"][];
+            /** Total */
+            total: number;
+            /** Page */
+            page: number;
+            /** Size */
+            size: number;
         };
         /** Page[NoticeOut] */
         Page_NoticeOut_: {
@@ -2164,6 +2338,172 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["InvestigationOut"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Default Response */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    write_draft_api_requests__request_id__draft_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                request_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VersionIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RequestOut"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Default Response */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    read_calls_api_llm_calls_get: {
+        parameters: {
+            query?: {
+                date?: string | null;
+                purpose?: components["schemas"]["LlmPurpose"] | null;
+                ok?: boolean | null;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_LlmCallOut_"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Default Response */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    read_call_api_llm_calls__call_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                call_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LlmCallDetailOut"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Default Response */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    read_usage_api_llm_usage_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LlmUsageOut"];
                 };
             };
             /** @description Unprocessable Entity */

@@ -2,8 +2,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect } from 'react'
 import { useNavigate, useParams } from 'react-router'
-import { api, take, type Schema } from '@/api/client'
-import { Empty, QueryView } from '@/components/PageState'
+import { api, ApiProblem, take, type Schema } from '@/api/client'
+import { Empty, Loading, QueryView } from '@/components/PageState'
 import { showToast } from '@/components/toastStore'
 import { History } from '@/features/requests/parts'
 import { toHistory } from '@/features/requests/toRequest'
@@ -57,6 +57,13 @@ function CaseDetail({ data }: { data: CaseData }) {
   // 볼 수만 있는 사람에게는 목록으로 돌아가는 버튼을 준다
   const onlyLooks =
     data.allowed_actions.length === 0 && (status === 'new' || status === 'checked')
+  if (write.isPending && data.team)
+    return (
+      <>
+        <Empty reason="초안을 쓰고 있습니다. 최대 1분이 걸립니다." />
+        <Loading />
+      </>
+    )
   return (
     <CaseView
       finding={{
@@ -106,7 +113,7 @@ function CaseDetail({ data }: { data: CaseData }) {
       }
       pending={write.isPending}
       // 이상 아님으로 닫기(onDismiss)는 /api/cases/{id}/dismiss 가 올라온 다음에 잇는다
-      onWrite={can('write_request') ? () => write.mutate() : undefined}
+      onWrite={can('write_request') ? write.start : undefined}
       onRequest={requestId === null ? undefined : () => void navigate(`/requests/${requestId}`)}
       onAssign={can('set_team') ? () => void navigate(`/tags?id=${data.id}`) : undefined}
       onHome={() => void navigate('/')}
@@ -201,17 +208,41 @@ function useOpen(id: number, needed: boolean) {
   }, [needed, mutate])
 }
 
-/** 확인 부서가 정해졌으면 새 요청서로 가고, 미정이면 관리자에게 지정을 요청한다 (F-05-04) */
+/** 확인 부서가 정해졌으면 AI 초안을 받아 새 요청서로 가고, 미정이면 관리자에게 지정을 요청한다 (F-05-04, F-06-01) */
 function useWriteRequest({ id, version }: CaseData) {
   const navigate = useNavigate()
   const refresh = useRefresh()
-  return useMutation({
-    mutationFn: () =>
-      take(api.POST('/api/cases/{case_id}/requests', { ...target(id), body: { version } })),
-    onSuccess: ({ request_id }) => {
-      refresh()
-      if (request_id === null) showToast('확인 부서를 지정해야 합니다. 관리자에게 알렸습니다.')
-      else void navigate(`/requests/${request_id}`)
+  const { mutate, isPending } = useMutation({
+    mutationFn: async () => {
+      const { request_id: requestId } = await take(
+        api.POST('/api/cases/{case_id}/requests', { ...target(id), body: { version } }),
+      )
+      return { requestId, problem: requestId === null ? '' : await takeDraft(requestId) }
     },
+    onSuccess: () => refresh(),
   })
+  const start = () =>
+    mutate(undefined, {
+      // 기다리는 동안 다른 화면으로 갔으면 부르지 않으므로 끌려오지 않는다
+      onSuccess: ({ requestId, problem }) => {
+        if (requestId === null) showToast('확인 부서를 지정해야 합니다. 관리자에게 알렸습니다.')
+        else void navigate(`/requests/${requestId}`)
+        if (problem) showToast(problem)
+      },
+    })
+  return { start, isPending }
+}
+
+/** 새 요청서에 AI 초안을 채운다. 못 채웠으면 알릴 말을 돌려주고, 빈칸으로 이어서 쓴다 */
+async function takeDraft(id: number) {
+  const request = { params: { path: { request_id: id } } }
+  try {
+    const { version } = await take(api.GET('/api/requests/{request_id}', request))
+    await take(api.POST('/api/requests/{request_id}/draft', { ...request, body: { version } }))
+    return ''
+  } catch (error) {
+    // AI를 껐으면 처음부터 직접 쓰는 것이라 알리지 않는다
+    const isOff = error instanceof ApiProblem && error.code === 'llm_disabled'
+    return isOff ? '' : (error as Error).message
+  }
 }

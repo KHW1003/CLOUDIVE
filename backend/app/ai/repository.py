@@ -1,11 +1,11 @@
 from collections.abc import Collection, Sequence
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal
 
 from sqlalchemy import Row, func, literal, select, union
 from sqlalchemy.orm import Session
 
-from app.ai.models import InvestigationEvidence
+from app.ai.models import InvestigationEvidence, LlmCall
 from app.cases.models import Case
 from app.costs.models import BillingRaw, CostDaily
 
@@ -90,3 +90,48 @@ def find_evidence(db: Session, investigation_id: int) -> Sequence[InvestigationE
         .where(InvestigationEvidence.investigation_id == investigation_id)
         .order_by(InvestigationEvidence.order_no)
     ).all()
+
+
+def find_calls(
+    db: Session,
+    *,
+    since: datetime | None,
+    until: datetime | None,
+    purpose: str | None,
+    ok: bool | None,
+    offset: int,
+    limit: int,
+) -> tuple[Sequence[LlmCall], int]:
+    """조건에 맞는 호출 기록과 전체 수. 최근 것부터."""
+    conditions = []
+    if since is not None:
+        conditions.append(LlmCall.created_at >= since)
+    if until is not None:
+        conditions.append(LlmCall.created_at < until)
+    if purpose is not None:
+        conditions.append(LlmCall.purpose == purpose)
+    if ok is not None:
+        is_ok = LlmCall.status == "success"
+        conditions.append(is_ok if ok else ~is_ok)
+    rows = db.scalars(
+        select(LlmCall).where(*conditions).order_by(LlmCall.id.desc()).offset(offset).limit(limit)
+    ).all()
+    return rows, db.scalar(select(func.count()).select_from(LlmCall).where(*conditions))
+
+
+def sum_calls(db: Session, since: datetime, zone: str) -> dict[date, Row]:
+    """그 시간대의 날짜마다 (호출 수, 실패 수, 토큰, 비용). 부르지 않은 날은 없다."""
+    day = func.date(func.timezone(zone, LlmCall.created_at))
+    tokens = func.coalesce(LlmCall.input_tokens, 0) + func.coalesce(LlmCall.output_tokens, 0)
+    rows = db.execute(
+        select(
+            day.label("day"),
+            func.count().label("calls"),
+            func.count().filter(LlmCall.status != "success").label("failed"),
+            func.sum(tokens).label("tokens"),
+            func.coalesce(func.sum(LlmCall.cost), 0).label("cost"),
+        )
+        .where(LlmCall.created_at >= since)
+        .group_by(day)
+    )
+    return {row.day: row for row in rows}
